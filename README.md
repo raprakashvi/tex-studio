@@ -1,10 +1,10 @@
 # TeXnook
 
-**Write LaTeX in your browser, on your own computer, with the coding agent you already have.**
+**The closest thing to Overleaf, built from what's already on your computer.**
 
-Source on the left, PDF on the right, Claude or Codex beside them. **You control everything:** your files, your LaTeX, your agent, and what gets sent anywhere.
+Your files, your LaTeX, your GitHub, and your own Claude Code or Codex. Open any LaTeX folder and you get the source on the left, the PDF on the right, and an agent beside them. There is no account to create and nothing to upload.
 
-![The editor, the PDF, and Claude's suggested edit side by side](docs/overview.png)
+![Source, PDF and agent side by side](docs/overview.png)
 
 ## Start in a minute
 
@@ -17,61 +17,63 @@ npm run setup
 texnook example
 ```
 
-That opens a sample paper. For your own:
+That opens a sample paper. To open your own:
 
 ```bash
 texnook ~/papers/my-paper
 ```
 
-After that, plain `texnook` reopens your last paper, and `texnook stop` closes it.
+It can be a paper, a thesis, slides, a CV or a response to reviewers: any folder with a `.tex` file that compiles with pdfLaTeX. Next time, plain `texnook` reopens the last one. `texnook stop` closes it.
 
-## Ask an agent, keep control
+## What you'll know from Overleaf
 
-<img src="docs/agent.png" alt="Claude's edit shown word by word, with Accept and Reject buttons" width="380" align="right">
+- Source and PDF side by side, with a file list, an outline and tabs.
+- **Cmd/Ctrl+S** compiles, or turn on Auto compile.
+- Double-click the PDF to jump to the source. **Cmd/Ctrl+J** goes the other way.
+- Click an error to reach its line.
+- Your work saves by itself.
+- **Sync** commits the files you tick, then pulls and pushes to GitHub.
 
-Select some text, press **Cmd/Ctrl+K**, and say what you want: *"make this concise"*, *"fix the grammar in this section"*, *"why doesn't this compile?"*
-
-- Every edit is shown word by word. **Accept** or **Reject** each one.
-- It runs the `claude` or `codex` program installed on your computer, with the login you already have.
-- Type **/** for Claude's own commands, including ones you installed. **Terminal** copies a command that continues the same chat in a normal terminal.
-- Agents running in your terminal work too. Their edits appear on the page within about two seconds.
-
-The agent panel is optional. Everything else works without it.
-
-<br clear="right">
-
-## You are in control
-
-- **Agents act only when you ask.** They never start on their own, and you can stop one at any time.
-- **You decide on every edit.** Agent edits go into your file so you can see them in the PDF, and Reject takes them back out.
-- **You choose what goes to GitHub.** Sync lists the changed files and commits only the ones you tick, then pushes your commits.
-- **Your files stay ordinary files** in your own folder. Stop using the app whenever you like; there is nothing to export.
-
-### What leaves your computer, and when
+## What it uses
 
 | | |
 |---|---|
-| **The app** | Runs on your computer and accepts connections only from it. Your files stay in their folder. There is no analytics or tracking, and the page is blocked from contacting any other site. |
-| **Agents** | Only when you send a message. Claude Code and Codex send what they read to Anthropic or OpenAI, as they do in your terminal. |
-| **Sync** | Only when you click it. It pushes to the GitHub repository your paper already uses. |
+| **Your files** | They stay in their own folder, so there is nothing to import or export. |
+| **Your LaTeX** | The packages, classes and fonts you already have. There is no compile time limit. |
+| **Your agent** | The `claude` or `codex` you already installed, with the same login. No API key needed. |
+| **Your GitHub** | The repository your paper is already in. |
 
-Don't use the agent panel or Sync, and nothing about your paper leaves your computer.
+The agent and GitHub are optional.
 
-## What it does
+## Autocomplete
 
-- **Compiles with your own LaTeX** and keeps your place in the PDF. Build files stay out of your folder.
-- **Jumps both ways:** double-click the PDF to find the source; press **Cmd/Ctrl+J** to find the source in the PDF.
-- **Lists errors** you can click to reach the line. Minimize the list and it stays out of the way.
-- **Keeps files open in tabs.**
-- **Suggests as you type:** citations by key, author, year or title, plus labels, figures, environments and commands.
+Type `\cite{` and search your references by author, year, title or key. **Tab** accepts.
 
-  ![Typing a citation shows matching references](docs/cite.png)
+![Typing a citation shows matching references](docs/cite.png)
 
-- **Saves by itself,** and asks before overwriting if a file changed elsewhere.
-- **Syncs with GitHub** in one click. If there is a conflict it pushes nothing and tells you which files.
-- **Draft figures:** compiles with small copies of large figures, for a PDF that loads faster.
+It also completes labels, figure paths, environments, LaTeX commands and the commands you defined yourself.
 
-| Keys | |
+## Agentic abilities
+
+<img src="docs/agent.png" alt="An edit from Claude shown word by word, with Accept and Reject buttons" width="380" align="right">
+
+Select some text, press **Cmd/Ctrl+K**, and type a request:
+
+- *Make this paragraph shorter.*
+- *Why doesn't this compile?*
+- *Does the abstract match the results?*
+
+Edits go straight into your file and show up as word-by-word changes. **Accept** keeps one, **Reject** takes it back out.
+
+Type **/** to use Claude Code's slash commands. To move a chat to a real terminal, click **Terminal** and paste the command it copies.
+
+If you already run an agent in a terminal, keep doing that. Its edits appear on the page within about two seconds.
+
+<br clear="right">
+
+## Shortcuts
+
+| Keys | What it does |
 |---|---|
 | Cmd/Ctrl+S | Compile |
 | Cmd/Ctrl+B, Cmd/Ctrl+I | Bold, italic |
@@ -81,19 +83,34 @@ Don't use the agent panel or Sync, and nothing about your paper leaves your comp
 | Cmd/Ctrl+K | Ask the agent |
 | Cmd/Ctrl+J | Show this line in the PDF |
 
-## Questions
+## FAQ
 
-**My paper is on a remote server.** Install it there and run `texnook` in a Cursor or VS Code terminal; your browser opens by itself. With plain SSH, connect using `ssh -L 4380:localhost:4380 you@server` and open the link it prints.
+**Does my paper leave my computer?**
+Only if you message an agent or click Sync. Claude Code and Codex send what they read to Anthropic or OpenAI, as they do in your terminal. Sync pushes to your GitHub repository. The app has no tracking, and its page is blocked from contacting any other site.
 
-**What is the code in the link?** A password the app makes for itself, so other people using the same computer can't open your paper. Your browser remembers it.
+**What can an agent do to my files?**
+It works only when you send a message, and you can stop it with **Esc**. Claude can read, search and edit files and search the web, but it can't run commands. Codex can run commands, following your own Codex approval settings.
 
-**What can the agents do?** They edit files directly, and Reject undoes an edit. Claude can read, search and edit files and search the web, but cannot run commands. Codex can run commands, following your own Codex approval settings.
+**Can I work with co-authors on Overleaf?**
+Yes, through GitHub. Link the Overleaf project to a repository; they push from Overleaf and you click Sync. If you both changed the same lines, Sync pushes nothing and names the files. There is no live co-editing.
 
-**I use Overleaf with co-authors.** Link the Overleaf project to GitHub. They push from Overleaf, you click Sync. There is no live co-editing.
+**Can I use it on a remote server?**
+Yes. Install it there and run `texnook` in a Cursor or VS Code terminal; your browser opens by itself. With plain SSH, connect using `ssh -L 4380:localhost:4380 you@server` and open the link it prints.
 
-**Which systems?** Built and tested on Linux with Chrome. It should work on macOS but has not been tested there. Windows is not supported, except possibly through WSL.
+**Does it support XeLaTeX or LuaLaTeX?**
+Not yet. It compiles with pdfLaTeX.
 
-**Draft figures is missing.** It needs Ghostscript, ImageMagick and Poppler.
+**My PDF is slow to load. What can I do?**
+Turn on **Draft figures**. It compiles with small copies of your large figures and leaves the originals alone. It needs Ghostscript, ImageMagick and Poppler.
+
+**What is the code in the link?**
+A password the app makes for itself, so other people using the same computer can't open your paper. Your browser remembers it.
+
+**Which systems does it run on?**
+It is built and tested on Linux with Chrome. macOS should work but hasn't been tested. Windows isn't supported, though WSL may work.
+
+**Is it connected to Overleaf?**
+No. TeXnook is an independent project and shares no code with Overleaf.
 
 ## For developers
 
