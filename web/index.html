@@ -9,17 +9,21 @@
 </head>
 <body>
 <header>
-  <button id="toggle-side" class="quiet" title="Show or hide files">☰</button>
+  <div class="head-side">
+    <button id="toggle-side" class="quiet" title="Show or hide files">☰</button>
+    <span id="brand">TeXnook</span>
+    <span id="save-state" role="status"></span>
+  </div>
   <strong id="project"></strong>
-  <span id="save-state" role="status"></span>
-  <span class="grow"></span>
-  <label>Main file <select id="main"></select></label>
-  <label class="check"><input type="checkbox" id="auto"> Auto compile</label>
-  <label class="check" id="draft-box" title="Uses small copies of the figures, so the PDF loads faster. Your figures are not changed."><input type="checkbox" id="draft"> Draft figures</label>
-  <button id="sync" title="Commit, pull and push with GitHub">Sync</button>
-  <button id="compile" class="primary" data-key="S">Compile</button>
-  <button id="help" class="quiet" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
-  <button id="toggle-agent" data-key="K">Agent</button>
+  <div class="head-side head-right">
+    <label>Main file <select id="main"></select></label>
+    <label class="check"><input type="checkbox" id="auto"> Auto compile</label>
+    <label class="check" id="draft-box" title="Uses small copies of the figures, so the PDF loads faster. Your figures are not changed."><input type="checkbox" id="draft"> Draft figures</label>
+    <button id="sync" title="Commit, pull and push with GitHub">Sync</button>
+    <button id="compile" class="primary" data-key="S">Compile</button>
+    <button id="help" class="quiet" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
+    <button id="toggle-agent" data-key="K">Agent</button>
+  </div>
 </header>
 <main id="panes">
   <aside id="side">
@@ -30,7 +34,7 @@
   </aside>
   <div class="divider" data-for="side"></div>
   <section id="edit-pane">
-    <div class="bar tabbar"><div id="tabs" role="tablist"></div><button id="to-pdf" class="quiet" data-key="J">Show in PDF →</button></div>
+    <div class="bar tabbar"><div id="tabs" role="tablist"></div><button id="font-down" class="quiet" aria-label="Smaller editor text">A−</button><button id="font-up" class="quiet" aria-label="Larger editor text">A+</button><button id="to-pdf" class="quiet" data-key="J">Show in PDF →</button></div>
     <div id="banner" hidden></div>
     <div id="editor"></div>
   </section>

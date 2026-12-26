@@ -68,6 +68,20 @@ let saveTimer, autoTimer, outlineTimer;
 
 const view = new EditorView({ parent: $('editor'), state: EditorState.create({ extensions: [EditorState.readOnly.of(true)] }) });
 
+// Text size is about the reader, not the paper, so every project shares it.
+const FONT = 14;
+let fontSize = FONT;
+function setFont(px) {
+  fontSize = Math.min(32, Math.max(10, px || FONT));
+  localStorage.setItem('texnook:font', fontSize);
+  $('editor').style.setProperty('--editor-font', `${fontSize}px`);
+  view.requestMeasure();
+}
+setFont(+localStorage.getItem('texnook:font'));
+$('font-up').onclick = () => setFont(fontSize + 1);
+$('font-down').onclick = () => setFont(fontSize - 1);
+for (const id of ['font-up', 'font-down']) $(id).onmousedown = (e) => e.preventDefault(); // keep the cursor in the editor
+
 /** Wrap each selection in \cmd{...}, or unwrap it if it already is. Paragraphs are wrapped one by one, as LaTeX requires. */
 function wrap(cmd) {
   if (!/\.(tex|tikz)$/.test(open ?? '')) return false;
@@ -247,6 +261,8 @@ async function closeTab(p) {
 }
 addEventListener('keydown', (e) => {
   if (!e.altKey || e.ctrlKey || e.metaKey) return;
+  const size = { Equal: fontSize + 1, NumpadAdd: fontSize + 1, Minus: fontSize - 1, NumpadSubtract: fontSize - 1, Digit0: FONT }[e.code];
+  if (size) { e.preventDefault(); return setFont(size); }
   const n = e.code.match(/^Digit([1-9])$/)?.[1];
   const step = { BracketLeft: -1, BracketRight: 1 }[e.code];
   const to = n ? tabs[n - 1] : step ? tabs[(tabs.indexOf(open) + step + tabs.length) % tabs.length] : null;
@@ -527,7 +543,8 @@ $('sync-dialog').querySelector('form').onsubmit = async (e) => {
 const mod = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 const KEYS = [['S', 'Compile'], ['B', 'Bold'], ['I', 'Italic'], ['/', 'Comment or uncomment lines'], ['F', 'Find and replace'], ['J', 'Show this line in the PDF'], ['K', 'Ask the agent'], ['Z', 'Undo']];
 const alt = mod === '⌘' ? '⌥' : 'Alt+';
-$('help-keys').replaceChildren(...[...KEYS.map(([k, d]) => [mod + k, d]), ['Tab', 'Accept a suggestion'], [`${alt}1 to ${alt}9`, 'Go to a file tab'], [`${alt}[ and ${alt}]`, 'Previous or next file tab'], ['Double-click the PDF', 'Go to the source'], ['/ in the agent box', 'Claude commands'], ['↑ in the agent box', 'Earlier messages'], ['Esc in the agent box', 'Stop the agent']].map(([k, d]) => el('tr', {}, el('th', { textContent: k }), el('td', { textContent: d }))));
+$('help-keys').replaceChildren(...[...KEYS.map(([k, d]) => [mod + k, d]), ['Tab', 'Accept a suggestion'], [`${alt}1 to ${alt}9`, 'Go to a file tab'], [`${alt}[ and ${alt}]`, 'Previous or next file tab'], [`${alt}+ and ${alt}−`, 'Larger or smaller editor text'], [`${alt}0`, 'Reset the editor text size'], ['Double-click the PDF', 'Go to the source'], ['/ in the agent box', 'Claude commands'], ['↑ in the agent box', 'Earlier messages'], ['Esc in the agent box', 'Stop the agent']].map(([k, d]) => el('tr', {}, el('th', { textContent: k }), el('td', { textContent: d }))));
+$('font-up').title = `Larger text (${alt}+)`; $('font-down').title = `Smaller text (${alt}−)`;
 $('help').onclick = () => $('help-dialog').showModal();
 for (const b of document.querySelectorAll('[data-key]')) b.title = `${b.textContent.trim()} (${mod}${b.dataset.key})`;
 

@@ -81,9 +81,17 @@ try {
   ok('Alt+1 goes to the first tab', (await tabs())[0] === '*m.tex' && (await lines())[0].startsWith('\\documentclass'), await tabs());
   await chord('Alt', ']'); await sleep(200);
   ok('Alt+] goes to the next, with its text kept', (await tabs())[1] === '*sec/a.tex' && (await lines())[0] === 'XSection text.', await lines());
+  const font = () => p.$eval('.cm-content', (e) => getComputedStyle(e).fontSize);
+  await p.click('#font-up'); await p.click('#font-up'); await p.click('#font-down');
+  ok('A+ and A− change the text size', (await font()) === '15px', await font());
+  await chord('Alt', '0');
+  ok('Alt+0 resets it', (await font()) === '14px', await font());
+  await chord('Alt', '='); await chord('Alt', '='); await chord('Alt', '-'); await chord('Alt', '=');
+  ok('Alt and +/− change it, without typing', (await font()) === '16px' && (await lines())[0] === 'XSection text.', await font());
   await sleep(900);
   await p.reload();
   await p.waitForFunction(() => document.querySelector('#tabs .on')?.title === 'sec/a.tex');
+  ok('text size survives reload', (await font()) === '16px', await font());
   ok('tabs survive reload', (await tabs()).length === 2, await tabs());
   await p.keyboard.type('Y');
   await p.click('.tab.on .tab-close'); await sleep(500);

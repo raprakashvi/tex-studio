@@ -80,6 +80,7 @@ If you already run an agent in a terminal, keep doing that. Its edits appear on 
 | Cmd/Ctrl+/ | Comment or uncomment |
 | Tab | Accept a suggestion |
 | Alt/Option+1 to 9 | Switch file tabs |
+| Alt/Option and + or − | Larger or smaller editor text (Alt/Option+0 resets) |
 | Cmd/Ctrl+K | Ask the agent |
 | Cmd/Ctrl+J | Show this line in the PDF |
 

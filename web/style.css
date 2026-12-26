@@ -14,8 +14,13 @@ button.primary.busy { background: #fff; color: var(--red); border-color: var(--r
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .grow { flex: 1; }
 header { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
-#project { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#save-state { color: var(--dim); }
+/* Equal sides keep the paper name centred; it moves over when the window is narrow. */
+.head-side { flex: 1 1 0; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.head-right { justify-content: flex-end; }
+@media (max-width: 1000px) { .head-right { white-space: normal; } }
+#brand { font-weight: 600; color: var(--blue); }
+#project { min-width: 0; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#save-state { color: var(--dim); flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 select { max-width: 340px; border: 1px solid var(--line); border-radius: 5px; background: #fff; padding: 4px; }
 .check { display: flex; align-items: center; gap: 4px; }
 #panes { flex: 1; display: flex; min-height: 0; }
@@ -37,7 +42,7 @@ nav .none { padding: 4px 12px; color: var(--dim); }
 .bar a { color: var(--blue); }
 #banner { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #fff4d9; border-bottom: 1px solid #ecd9a5; }
 #editor { flex: 1; min-height: 0; }
-.cm-editor { height: 100%; font-size: 14px; }
+.cm-editor { height: 100%; font-size: var(--editor-font, 14px); }
 .cm-editor.cm-focused { outline: none; }
 .cm-scroller { font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; line-height: 1.55; }
 .cm-flash { background: #ffe9a8 !important; }
