@@ -3,7 +3,7 @@
 const fs = require('fs');
 const say = (o) => console.log(JSON.stringify(o));
 fs.writeFileSync(process.env.FAKE_PROMPT, fs.readFileSync(0, 'utf8'));
-say({ type: 'system', subtype: 'init', session_id: 's1' });
+say({ type: 'system', subtype: 'init', session_id: 's1', slash_commands: ['context', 'compact', 'my-skill'] });
 say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: `${process.cwd()}/m.tex` } }] } });
 setTimeout(() => {
   const t = fs.readFileSync('m.tex', 'utf8');

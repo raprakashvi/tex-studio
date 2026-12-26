@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>TeX Studio</title>
+<title>TeXnook</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231f5f8b'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='serif'>T</text></svg>">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -18,6 +18,7 @@
   <label class="check" id="draft-box" title="Uses small copies of the figures, so the PDF loads faster. Your figures are not changed."><input type="checkbox" id="draft"> Draft figures</label>
   <button id="sync" title="Commit, pull and push with GitHub">Sync</button>
   <button id="compile" class="primary" data-key="S">Compile</button>
+  <button id="help" class="quiet" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
   <button id="toggle-agent" data-key="K">Agent</button>
 </header>
 <main id="panes">
@@ -29,7 +30,7 @@
   </aside>
   <div class="divider" data-for="side"></div>
   <section id="edit-pane">
-    <div class="bar"><span id="path"></span><span class="grow"></span><button id="to-pdf" class="quiet" data-key="J">Show in PDF →</button></div>
+    <div class="bar tabbar"><div id="tabs" role="tablist"></div><button id="to-pdf" class="quiet" data-key="J">Show in PDF →</button></div>
     <div id="banner" hidden></div>
     <div id="editor"></div>
   </section>
@@ -52,11 +53,13 @@
     <div class="bar">
       <select id="agent-name" aria-label="Agent"><option value="claude">Claude</option><option value="codex">Codex</option></select>
       <span class="grow"></span>
+      <button id="agent-terminal" class="quiet" title="Copy a command that continues this chat in a terminal">Terminal</button>
       <button id="agent-reset" class="quiet">New chat</button>
     </div>
     <div id="chat"></div>
     <form id="ask">
       <div id="ask-context"></div>
+      <div id="ask-menu" role="listbox" hidden></div>
       <textarea id="ask-text" rows="3" placeholder="Ask for an edit, or ask about the paper" aria-label="Message to the agent"></textarea>
       <div class="ask-row"><span id="ask-note" role="status"></span><button id="ask-send" class="primary">Send</button></div>
     </form>
@@ -71,6 +74,11 @@
     <p id="sync-error" role="alert"></p>
     <div class="ask-row"><button value="cancel" type="button" id="sync-cancel">Close</button><button id="sync-go" type="submit" class="primary">Sync</button></div>
   </form>
+</dialog>
+<dialog id="help-dialog">
+  <h2>Keyboard shortcuts</h2>
+  <table id="help-keys"></table>
+  <form method="dialog" class="ask-row"><span></span><button class="primary">Close</button></form>
 </dialog>
 <script type="module" src="/app.js"></script>
 </body>

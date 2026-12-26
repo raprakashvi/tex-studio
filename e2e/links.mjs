@@ -9,7 +9,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), S = process.argv[2], 
 fs.mkdirSync(C, { recursive: true });
 // A 100 by 20 bp link, 100 bp from the left and 100 bp from the top of the page.
 fs.writeFileSync(path.join(C, 'm.tex'), '\\documentclass{article}\n\\pdfcompresslevel=0\n\\hoffset=-1in \\voffset=-1in \\oddsidemargin=0pt \\topmargin=0pt \\headheight=0pt \\headsep=0pt \\topskip=0pt \\parindent=0pt\n\\begin{document}\n\\vbox to 0pt{\\kern120bp\\hbox to 0pt{\\kern100bp\\vrule width 0pt\\pdfstartlink width 100bp height 20bp depth 0pt attr{/Border [0 0 1] /C [1 0 0]} user{/Subtype /Link /A << /S /URI /URI (http://localhost/) >>}\\vrule width 100bp height 20bp\\pdfendlink\\hss}\\vss}\n\\end{document}\n');
-const srv = spawn(process.execPath, [path.join(HERE, '..', 'server.mjs'), C, '--port', '4399'], { env: { ...process.env, TEX_STUDIO_CACHE: path.join(S, 'cache'), TEX_STUDIO_CONFIG: path.join(S, 'conf') } });
+const srv = spawn(process.execPath, [path.join(HERE, '..', 'server.mjs'), C, '--port', '4399'], { env: { ...process.env, TEXNOOK_CACHE: path.join(S, 'cache'), TEXNOOK_CONFIG: path.join(S, 'conf') } });
 let out = '';
 srv.stdout.on('data', (d) => { out += d; });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,7 +19,7 @@ try {
   const p = await b.newPage();
   await p.setViewport({ width: 1500, height: 860, deviceScaleFactor: 2 });
   await p.goto(out.match(/http\S+/)[0]);
-  await p.waitForFunction(() => document.querySelector('#path').textContent === 'm.tex');
+  await p.waitForFunction(() => document.querySelector('#tabs .on')?.title === 'm.tex');
   await p.click('#compile');
   await p.waitForSelector('.linkAnnotation', { timeout: 30000 });
   await sleep(800);

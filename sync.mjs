@@ -61,6 +61,6 @@ export function createSync(root) {
       return { ok: true, pulled: behind, pushed: ahead };
     } finally { running = false; }
   }
-  const explain = (e) => (/could not read|Authentication|terminal prompts|Permission denied|askpass|ECONNREFUSED|ENOENT/i.test(e) ? 'GitHub sign-in failed. In a Cursor terminal, run "tex-studio stop" and then "tex-studio"' : e.split('\n').slice(-3).join(' '));
+  const explain = (e) => (/could not read|Authentication|terminal prompts|Permission denied|askpass|ECONNREFUSED|ENOENT/i.test(e) ? 'GitHub sign-in failed. In a Cursor terminal, run "texnook stop" and then "texnook"' : e.split('\n').slice(-3).join(' '));
   return { status, sync };
 }

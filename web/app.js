@@ -1,11 +1,12 @@
 import { basicSetup } from 'codemirror';
-import { Annotation, EditorState, StateEffect, StateField, Prec } from '@codemirror/state';
+import { Annotation, EditorSelection, EditorState, StateEffect, StateField, Prec } from '@codemirror/state';
 import { EditorView, ViewPlugin, MatchDecorator, keymap, Decoration } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 import { StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { tags as t } from '@lezer/highlight';
 import { diffWordsWithSpace } from 'diff';
+import { acceptCompletion } from '@codemirror/autocomplete';
 import { completions } from './complete.js';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
@@ -67,7 +68,32 @@ let saveTimer, autoTimer, outlineTimer;
 
 const view = new EditorView({ parent: $('editor'), state: EditorState.create({ extensions: [EditorState.readOnly.of(true)] }) });
 
+/** Wrap each selection in \cmd{...}, or unwrap it if it already is. Paragraphs are wrapped one by one, as LaTeX requires. */
+function wrap(cmd) {
+  if (!/\.(tex|tikz)$/.test(open ?? '')) return false;
+  const pre = `\\${cmd}{`, s = view.state;
+  view.dispatch(s.changeByRange((r) => {
+    const text = s.sliceDoc(r.from, r.to);
+    if (s.sliceDoc(Math.max(0, r.from - pre.length), r.from) === pre && s.sliceDoc(r.to, r.to + 1) === '}') {
+      const from = r.from - pre.length;
+      return { changes: [{ from, to: r.from }, { from: r.to, to: r.to + 1 }], range: EditorSelection.range(from, from + text.length) };
+    }
+    if (text.startsWith(pre) && text.endsWith('}') && !/[{}]/.test(text.slice(pre.length, -1))) {
+      const inner = text.slice(pre.length, -1);
+      return { changes: { from: r.from, to: r.to, insert: inner }, range: EditorSelection.range(r.from, r.from + inner.length) };
+    }
+    if (!/\n\s*\n/.test(text)) return { changes: [{ from: r.from, insert: pre }, { from: r.to, insert: '}' }], range: EditorSelection.range(r.from + pre.length, r.to + pre.length) };
+    const insert = text.split(/(\n\s*\n)/).map((p) => (p.trim() ? p.replace(/^(\s*)([^]*?)(\s*)$/, (_, a, b, c) => `${a}${pre}${b}}${c}`) : p)).join('');
+    return { changes: { from: r.from, to: r.to, insert }, range: EditorSelection.range(r.from, r.from + insert.length) };
+  }), { userEvent: 'input', scrollIntoView: true });
+  return true;
+}
+
 const shortcuts = Prec.highest(keymap.of([
+  { key: 'Tab', run: acceptCompletion },
+  // Ctrl works on a Mac too, for people used to it.
+  ...['Mod-b', 'Ctrl-b'].map((key) => ({ key, run: () => wrap('textbf'), preventDefault: true })),
+  ...['Mod-i', 'Ctrl-i'].map((key) => ({ key, run: () => wrap('textit'), preventDefault: true })),
   { key: 'Mod-s', run: () => (compile(), true), preventDefault: true },
   { key: 'Mod-Enter', run: () => (compile(), true) },
   { key: 'Mod-k', run: () => (focusAgent(), true), preventDefault: true },
@@ -162,6 +188,7 @@ function drawBanner() {
 }
 
 async function openFile(path, line) {
+  const from = open;
   if (path !== open) {
     try {
       if (open) { save(open); const d = docs.get(open); d.state = view.state; d.scroll = view.scrollDOM.scrollTop; }
@@ -176,7 +203,8 @@ async function openFile(path, line) {
     const d = docs.get(path);
     view.setState(d.state);
     requestAnimationFrame(() => { if (!line) view.scrollDOM.scrollTop = d.scroll; });
-    $('path').textContent = path; $('path').title = path;
+    if (!tabs.includes(path)) tabs.splice(tabs.indexOf(from) + 1, 0, path);
+    drawTabs();
     remember('open', path);
     // Opening a paper makes it the one to compile and show.
     if (project.files.some((f) => f.path === path && f.main) && $('main').value !== path) { $('main').value = path; $('main').onchange(); }
@@ -190,6 +218,41 @@ async function openFile(path, line) {
   }
   view.focus();
 }
+
+// ---------- Tabs ----------
+let tabs = [];
+function drawTabs() {
+  remember('tabs', JSON.stringify(tabs));
+  const base = (p) => p.split('/').at(-1);
+  $('tabs').replaceChildren(...tabs.map((p) => {
+    // Show the folder when two open files share a name.
+    const label = tabs.some((q) => q !== p && base(q) === base(p)) && p.includes('/') ? p.split('/').slice(-2).join('/') : base(p);
+    const t = el('div', { className: `tab${p === open ? ' on' : ''}`, title: p },
+      el('button', { className: 'tab-name', textContent: label, role: 'tab', ariaSelected: String(p === open), onclick: () => openFile(p) }));
+    if (tabs.length > 1) t.append(el('button', { className: 'tab-close', textContent: '×', title: `Close ${base(p)}`, ariaLabel: `Close ${base(p)}`, onclick: () => closeTab(p) }));
+    t.onauxclick = (e) => { if (e.button === 1) { e.preventDefault(); closeTab(p); } };
+    return t;
+  }));
+  $('tabs').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+async function closeTab(p) {
+  if (tabs.length < 2) return;
+  if (docs.has(p) && !(await save(p))) return say('Not closed: this file has unsaved changes');
+  const i = tabs.indexOf(p);
+  if (i < 0) return;
+  if (p === open) { await openFile(tabs[i + 1] ?? tabs[i - 1]); if (p === open) return; }
+  tabs = tabs.filter((x) => x !== p);
+  if (!docs.get(p)?.dirty) docs.delete(p);
+  drawTabs();
+}
+addEventListener('keydown', (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return;
+  const n = e.code.match(/^Digit([1-9])$/)?.[1];
+  const step = { BracketLeft: -1, BracketRight: 1 }[e.code];
+  const to = n ? tabs[n - 1] : step ? tabs[(tabs.indexOf(open) + step + tabs.length) % tabs.length] : null;
+  if (n || step) e.preventDefault();
+  if (to) openFile(to);
+}, true);
 
 // ---------- Files and outline ----------
 const openDirs = new Set();
@@ -298,20 +361,20 @@ function drawProblems(r) {
   const errors = r.problems.filter((p) => p.level === 'error');
   const warnings = r.problems.filter((p) => p.level === 'warning');
   const boxes = r.problems.filter((p) => p.level === 'box');
+  $('show-problems').classList.toggle('has-errors', errors.length > 0);
   $('show-problems').textContent = errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}` : warnings.length ? `${warnings.length} warning${warnings.length > 1 ? 's' : ''}` : 'No problems';
   const row = (p) => el('button', { className: `row ${p.level}`, onclick: () => p.file && openFile(p.file, p.line) },
     el('b', { textContent: p.level === 'error' ? 'Error: ' : p.level === 'warning' ? 'Warning: ' : '' }), p.message,
     el('span', { className: 'where', textContent: p.file ? `${p.file}${p.line ? `, line ${p.line}` : ''}` : '' }));
-  $('problems').replaceChildren(...[...errors, ...warnings].map(row),
+  $('problems').replaceChildren(el('div', { className: 'problems-head' }, el('b', { textContent: 'Problems' }), el('button', { className: 'quiet', id: 'hide-problems', textContent: 'Minimize', onclick: () => showProblems(false) })), ...[...errors, ...warnings].map(row),
     el('details', {}, el('summary', { textContent: `Layout notes (${boxes.length})` }), ...boxes.map(row)),
     el('details', {}, el('summary', { textContent: 'Raw log' }), el('pre', { textContent: r.log })));
-  if (errors.length) $('problems').hidden = false;
-  else if (r.ok && !$('problems').dataset.pinned) $('problems').hidden = true;
+  // Once you minimize or open the panel it stays that way. Until then it opens only for errors.
+  const choice = recall('problems');
+  $('problems').hidden = choice ? choice === 'min' : !errors.length;
 }
-$('show-problems').onclick = () => {
-  const p = $('problems'); p.hidden = !p.hidden;
-  if (p.hidden) delete p.dataset.pinned; else p.dataset.pinned = '1';
-};
+function showProblems(on) { $('problems').hidden = !on; remember('problems', on ? 'open' : 'min'); }
+$('show-problems').onclick = () => { if ($('problems').childElementCount) showProblems($('problems').hidden); };
 
 // ---------- PDF ----------
 let pdf = null; // { main, id, box, viewer, task }
@@ -405,7 +468,7 @@ async function loadLatest() {
     $('pdf-empty').hidden = false; $('open-pdf').hidden = true; $('page-info').textContent = '';
   }
 }
-$('main').onchange = () => { remember('main', $('main').value); $('problems').hidden = true; $('show-problems').textContent = 'Problems'; refreshIndex().catch(() => {}); loadLatest().catch((e) => say(e.message)); };
+$('main').onchange = () => { remember('main', $('main').value); $('problems').hidden = true; $('problems').replaceChildren(); $('show-problems').textContent = 'Problems'; $('show-problems').classList.remove('has-errors'); refreshIndex().catch(() => {}); loadLatest().catch((e) => say(e.message)); };
 
 // ---------- Layout ----------
 for (const d of document.querySelectorAll('.divider')) {
@@ -462,6 +525,10 @@ $('sync-dialog').querySelector('form').onsubmit = async (e) => {
 
 // ---------- Agent ----------
 const mod = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+const KEYS = [['S', 'Compile'], ['B', 'Bold'], ['I', 'Italic'], ['/', 'Comment or uncomment lines'], ['F', 'Find and replace'], ['J', 'Show this line in the PDF'], ['K', 'Ask the agent'], ['Z', 'Undo']];
+const alt = mod === '⌘' ? '⌥' : 'Alt+';
+$('help-keys').replaceChildren(...[...KEYS.map(([k, d]) => [mod + k, d]), ['Tab', 'Accept a suggestion'], [`${alt}1 to ${alt}9`, 'Go to a file tab'], [`${alt}[ and ${alt}]`, 'Previous or next file tab'], ['Double-click the PDF', 'Go to the source'], ['/ in the agent box', 'Claude commands'], ['↑ in the agent box', 'Earlier messages'], ['Esc in the agent box', 'Stop the agent']].map(([k, d]) => el('tr', {}, el('th', { textContent: k }), el('td', { textContent: d }))));
+$('help').onclick = () => $('help-dialog').showModal();
 for (const b of document.querySelectorAll('[data-key]')) b.title = `${b.textContent.trim()} (${mod}${b.dataset.key})`;
 
 function showAgent(on) {
@@ -503,6 +570,8 @@ async function pollAgent() {
 async function send() {
   const text = $('ask-text').value.trim();
   if (!text || agentView.running) return;
+  $('ask-menu').hidden = true; historyAt = -1;
+  if (/^\/(clear|new)$/.test(text)) { $('ask-text').value = ''; return $('agent-reset').onclick(); }
   try {
     for (const p of docs.keys()) if (!(await save(p))) throw new Error('Resolve the save conflict first');
     const line = view.state.doc.lineAt(view.state.selection.main.head).number;
@@ -513,6 +582,41 @@ async function send() {
   } catch (e) { note(e.message); }
 }
 $('ask').onsubmit = (e) => { e.preventDefault(); if (agentView.running) call('POST', '/api/agent/stop', {}).catch((x) => note(x.message)); else send(); };
+// Type / for Claude's own commands. The list comes from Claude after its first reply.
+let menuAt = 0, historyAt = -1;
+const commandList = () => ($('agent-name').value === 'claude' ? agentView.commands ?? [] : []).concat('clear').filter((c, i, a) => a.indexOf(c) === i);
+function drawMenu() {
+  const m = $('ask-text').value.match(/^\/(\S*)$/), q = m?.[1].toLowerCase();
+  const hits = m ? commandList().filter((c) => c.toLowerCase().includes(q)).sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)).slice(0, 50) : [];
+  $('ask-menu').hidden = !hits.length;
+  menuAt = Math.min(menuAt, Math.max(0, hits.length - 1));
+  $('ask-menu').replaceChildren(...hits.map((c, i) => el('div', { role: 'option', className: i === menuAt ? 'on' : '', textContent: `/${c}`, onmousedown: (e) => { e.preventDefault(); pickCommand(c); } })));
+  $('ask-menu').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+}
+function pickCommand(c) { $('ask-text').value = `/${c} `; menuAt = 0; drawMenu(); }
+$('ask-text').oninput = () => { menuAt = 0; historyAt = -1; drawMenu(); };
+$('ask-text').onblur = () => { $('ask-menu').hidden = true; };
+$('ask-text').addEventListener('keydown', (e) => {
+  const box = $('ask-text');
+  if (!$('ask-menu').hidden) {
+    const hits = [...$('ask-menu').children], stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); menuAt = (menuAt + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; return drawMenu(); }
+    if (e.key === 'Tab' || (e.key === 'Enter' && hits[menuAt].textContent !== box.value)) { stop(); return pickCommand(hits[menuAt].textContent.slice(1)); }
+    if (e.key === 'Escape') { stop(); $('ask-menu').hidden = true; return; }
+  }
+  // Up and down step through earlier messages, as in a terminal.
+  const past = agentView.turns.map((t) => t.text).reverse();
+  if ((e.key === 'ArrowUp' && (!box.value || historyAt >= 0) && historyAt < past.length - 1) || (e.key === 'ArrowDown' && historyAt >= 0)) {
+    e.preventDefault(); historyAt += e.key === 'ArrowUp' ? 1 : -1; box.value = past[historyAt] ?? '';
+  }
+  if (e.key === 'Escape' && agentView.running) call('POST', '/api/agent/stop', {}).catch((x) => note(x.message));
+});
+$('agent-terminal').onclick = async () => {
+  const c = agentView.terminal?.[$('agent-name').value];
+  if (!c) return;
+  try { await navigator.clipboard.writeText(c); note('Copied. Paste it into a terminal to continue there.'); } catch { prompt('Run this in a terminal to continue there:', c); }
+};
+
 $('ask-text').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.stopPropagation(); send(); } };
 $('agent-reset').onclick = async () => {
   if (agentView.turns.length && !confirm('Start a new chat? This clears the messages and the accept/reject list. Your files stay as they are.')) return;
@@ -594,7 +698,7 @@ function drawChat() {
 
 (async () => {
   const p = await get('project');
-  store = `texstudio2:${p.root}:`; project = p;
+  store = `texnook:${p.root}:`; project = p;
   $('project').textContent = p.name; $('project').title = p.root; document.title = p.name;
   for (const id of ['side', 'edit-pane', 'agent-pane']) if (recall(`w-${id}`)) $(id).style.width = recall(`w-${id}`);
   $('auto').checked = !!recall('auto');
@@ -604,6 +708,7 @@ function drawChat() {
   pollAgent();
   await refreshProject();
   const first = recall('open');
+  try { tabs = JSON.parse(recall('tabs') ?? '[]').filter((t) => p.files.some((f) => f.path === t)); } catch { tabs = []; }
   const start = p.files.some((f) => f.path === first) ? first : $('main').value;
   if (start) await openFile(start);
   await loadLatest();

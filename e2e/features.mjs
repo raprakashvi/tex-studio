@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const [C, F, S, ...others] = process.argv.slice(2);
 const PORT = +(process.env.PORT ?? 4393), BASE = `http://localhost:${PORT}`;
 const cache = path.join(S, 'cache');
-const srv = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs'), C, '--port', String(PORT)], { env: { ...process.env, TEX_STUDIO_CACHE: cache, TEX_STUDIO_CONFIG: path.join(S, 'conf') } });
+const srv = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs'), C, '--port', String(PORT)], { env: { ...process.env, TEXNOOK_CACHE: cache, TEXNOOK_CONFIG: path.join(S, 'conf') } });
 let out = '';
 srv.stdout.on('data', (d) => { out += d; });
 srv.stderr.on('data', (d) => console.log('SERVER', String(d)));
@@ -20,7 +20,7 @@ const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/b
 let failed = 0;
 const ok = (n, v, x = '') => { if (!v) failed++; console.log(v ? 'PASS' : 'FAIL', n, x); };
 try {
-  const headers = { cookie: `texstudio_${PORT}=${link.split('token=')[1]}`, origin: BASE };
+  const headers = { cookie: `texnook_${PORT}=${link.split('token=')[1]}`, origin: BASE };
   const compile = async (main, draft) => (await fetch(`${BASE}/api/compile`, { method: 'POST', headers, body: JSON.stringify({ main, draft }) })).json();
   const pdf = async (main, id) => {
     const f = path.join(S, `${path.basename(main, '.tex')}-${id}.pdf`);
@@ -47,7 +47,7 @@ try {
   await p.setViewport({ width: 1600, height: 950 });
   p.on('pageerror', (e) => { failed++; console.log('PAGE ERROR', e.message); });
   await p.goto(link);
-  await p.waitForFunction(() => document.querySelector('#path').textContent);
+  await p.waitForFunction(() => document.querySelector('#tabs .on'));
   ok('opens the latest paper by default', (await p.$eval('#main', (e) => e.value)) === F, await p.$eval('#main', (e) => e.value));
   await sleep(1200);
 

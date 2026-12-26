@@ -10,7 +10,7 @@ const [C, F, S] = process.argv.slice(2);
 if (!S) throw new Error('usage: node e2e/run.mjs <project-copy> <main.tex> <work-dir>');
 const PORT = +(process.env.PORT ?? 4391), BASE = `http://localhost:${PORT}`;
 const server = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs');
-const srv = spawn('node', [server, C, '--port', String(PORT)], { env: { ...process.env, TEX_STUDIO_CACHE: path.join(S, 'cache'), TEX_STUDIO_CONFIG: path.join(S, 'conf') } });
+const srv = spawn('node', [server, C, '--port', String(PORT)], { env: { ...process.env, TEXNOOK_CACHE: path.join(S, 'cache'), TEXNOOK_CONFIG: path.join(S, 'conf') } });
 let out = '';
 srv.stdout.on('data', (d) => { out += d; });
 srv.stderr.on('data', (d) => console.log('SERVER', String(d)));
@@ -23,7 +23,7 @@ let failed = 0;
 const ok = (name, v, note = '') => { if (!v) failed++; console.log(v ? 'PASS' : 'FAIL', name, note ?? ''); };
 try {
   const code = async (u, o) => (await fetch(BASE + u, o)).status;
-  const auth = { cookie: `texstudio_${PORT}=${link.split('token=')[1]}` };
+  const auth = { cookie: `texnook_${PORT}=${link.split('token=')[1]}` };
   ok('no token refused', (await code('/api/project')) === 401);
   ok('bad token refused', (await code('/?token=x')) === 403);
   ok('outside path refused', (await code('/api/file?path=../conf/token', { headers: auth })) === 400);
@@ -45,9 +45,9 @@ try {
   await p.waitForSelector('#main option');
   ok('token removed from URL', p.url() === `${BASE}/`);
   console.log('main files:', await p.$$eval('#main option', (o) => o.map((x) => x.value).join(' | ')));
-  await p.evaluate((f, c) => { localStorage.setItem(`texstudio2:${c}:open`, f); localStorage.setItem(`texstudio2:${c}:main`, f); }, F, fs.realpathSync(C));
+  await p.evaluate((f, c) => { localStorage.setItem(`texnook:${c}:open`, f); localStorage.setItem(`texnook:${c}:main`, f); }, F, fs.realpathSync(C));
   await p.reload();
-  await p.waitForFunction((f) => document.querySelector('#path').textContent === f, {}, F);
+  await p.waitForFunction((f) => document.querySelector('#tabs .on')?.title === f, {}, F);
 
   await p.click('.cm-content');
   let s = await compile();

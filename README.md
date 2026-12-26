@@ -1,4 +1,4 @@
-# TeX Studio
+# TeXnook
 
 **Write LaTeX in your browser, on your own computer, with the coding agent you already have.**
 
@@ -11,19 +11,19 @@ Source on the left, PDF on the right, Claude or Codex beside them. **You control
 You need [Node](https://nodejs.org) 20+ (18 also works, with a warning) and LaTeX ([TeX Live](https://tug.org/texlive/) or [MacTeX](https://tug.org/mactex/)).
 
 ```bash
-git clone https://github.com/raprakashvi/tex-studio.git
-cd tex-studio
+git clone https://github.com/raprakashvi/texnook.git
+cd texnook
 npm run setup
-tex-studio example
+texnook example
 ```
 
 That opens a sample paper. For your own:
 
 ```bash
-tex-studio ~/papers/my-paper
+texnook ~/papers/my-paper
 ```
 
-After that, plain `tex-studio` reopens your last paper, and `tex-studio stop` closes it.
+After that, plain `texnook` reopens your last paper, and `texnook stop` closes it.
 
 ## Ask an agent, keep control
 
@@ -33,6 +33,7 @@ Select some text, press **Cmd/Ctrl+K**, and say what you want: *"make this conci
 
 - Every edit is shown word by word. **Accept** or **Reject** each one.
 - It runs the `claude` or `codex` program installed on your computer, with the login you already have.
+- Type **/** for Claude's own commands, including ones you installed. **Terminal** copies a command that continues the same chat in a normal terminal.
 - Agents running in your terminal work too. Their edits appear on the page within about two seconds.
 
 The agent panel is optional. Everything else works without it.
@@ -60,7 +61,8 @@ Don't use the agent panel or Sync, and nothing about your paper leaves your comp
 
 - **Compiles with your own LaTeX** and keeps your place in the PDF. Build files stay out of your folder.
 - **Jumps both ways:** double-click the PDF to find the source; press **Cmd/Ctrl+J** to find the source in the PDF.
-- **Lists errors** you can click to reach the line.
+- **Lists errors** you can click to reach the line. Minimize the list and it stays out of the way.
+- **Keeps files open in tabs.**
 - **Suggests as you type:** citations by key, author, year or title, plus labels, figures, environments and commands.
 
   ![Typing a citation shows matching references](docs/cite.png)
@@ -72,12 +74,16 @@ Don't use the agent panel or Sync, and nothing about your paper leaves your comp
 | Keys | |
 |---|---|
 | Cmd/Ctrl+S | Compile |
+| Cmd/Ctrl+B, Cmd/Ctrl+I | Bold, italic |
+| Cmd/Ctrl+/ | Comment or uncomment |
+| Tab | Accept a suggestion |
+| Alt/Option+1 to 9 | Switch file tabs |
 | Cmd/Ctrl+K | Ask the agent |
 | Cmd/Ctrl+J | Show this line in the PDF |
 
 ## Questions
 
-**My paper is on a remote server.** Install it there and run `tex-studio` in a Cursor or VS Code terminal; your browser opens by itself. With plain SSH, connect using `ssh -L 4380:localhost:4380 you@server` and open the link it prints.
+**My paper is on a remote server.** Install it there and run `texnook` in a Cursor or VS Code terminal; your browser opens by itself. With plain SSH, connect using `ssh -L 4380:localhost:4380 you@server` and open the link it prints.
 
 **What is the code in the link?** A password the app makes for itself, so other people using the same computer can't open your paper. Your browser remembers it.
 
@@ -97,8 +103,13 @@ Don't use the agent panel or Sync, and nothing about your paper leaves your comp
 npm install && npm run build
 npm test
 node e2e/agent.mjs /tmp/ts-agent fake      # browser tests need Chrome
+node e2e/editing.mjs /tmp/ts-editing
 node e2e/launcher.mjs /tmp/ts-launcher
 node docs/screenshots.mjs /tmp/ts-shots    # remakes the pictures; uses your Claude account
 ```
 
 `e2e/run.mjs` and `e2e/features.mjs` test a real paper. They edit it, so give them a copy.
+
+## License
+
+[MIT](LICENSE)

@@ -13,7 +13,7 @@ const C = path.join(S, 'paper'), F = path.join(C, 'm.tex');
 fs.mkdirSync(C, { recursive: true });
 fs.writeFileSync(F, '\\documentclass{article}\n\\begin{document}\nThis sentense is fine.\n\nMiddle paragraph stays.\n\nThe secnod paragraph.\n\nLast words.\n\\end{document}\n');
 execFileSync('git', ['init', '-q'], { cwd: C });
-const env = { ...process.env, TEX_STUDIO_CACHE: path.join(S, 'cache'), TEX_STUDIO_CONFIG: path.join(S, 'conf'), FAKE_PROMPT: path.join(S, 'prompt.txt') };
+const env = { ...process.env, TEXNOOK_CACHE: path.join(S, 'cache'), TEXNOOK_CONFIG: path.join(S, 'conf'), FAKE_PROMPT: path.join(S, 'prompt.txt') };
 if (mode === 'fake') env.PATH = `${path.join(HERE, 'fake-bin')}:${env.PATH}`;
 
 const srv = spawn(process.execPath, [path.join(HERE, '..', 'server.mjs'), C, '--port', String(PORT)], { env });
@@ -47,7 +47,7 @@ try {
   await p.goto(`http://localhost:${PORT}/`);
   ok('sign-in page is readable', (await text('h1')).includes('terminal'));
   await p.goto(out.match(/http\S+/)[0]);
-  await p.waitForFunction(() => document.querySelector('#path').textContent === 'm.tex');
+  await p.waitForFunction(() => document.querySelector('#tabs .on')?.title === 'm.tex');
   await p.select('#agent-name', mode === 'codex' ? 'codex' : 'claude');
   await cursor(3, true);
   await sleep(300);
@@ -81,7 +81,7 @@ try {
     ok('new file listed', fs.existsSync(path.join(C, 'new.tex')) && (await text('#chat')).includes('new.tex'));
     await click('Reject');
     await sleep(800);
-    const saved = fs.readdirSync(env.TEX_STUDIO_CACHE).some((d) => fs.existsSync(path.join(env.TEX_STUDIO_CACHE, d, 'removed')));
+    const saved = fs.readdirSync(env.TEXNOOK_CACHE).some((d) => fs.existsSync(path.join(env.TEXNOOK_CACHE, d, 'removed')));
     ok('rejecting a new file moves it to the backup folder', !fs.existsSync(path.join(C, 'new.tex')) && saved);
     await p.reload();
     await p.waitForSelector('.reply');

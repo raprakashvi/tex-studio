@@ -8,12 +8,12 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dirs = (process.env.PATH ?? '').split(':');
 const has = (c) => dirs.some((d) => d && !d.includes('node_modules') && fs.existsSync(path.join(d, c)));
-if (+process.versions.node.split('.')[0] < 18) { console.error('TeX Studio needs Node 18 or newer.'); process.exit(1); }
+if (+process.versions.node.split('.')[0] < 18) { console.error('TeXnook needs Node 18 or newer.'); process.exit(1); }
 
 execSync('npm install --omit=dev --no-fund', { cwd: here, stdio: 'inherit' });
 execSync('node build.mjs', { cwd: here, stdio: 'inherit' });
 
-const bin = path.join(os.homedir(), '.local', 'bin'), link = path.join(bin, 'tex-studio'), target = path.join(here, 'bin', 'tex-studio.mjs');
+const bin = path.join(os.homedir(), '.local', 'bin'), link = path.join(bin, 'texnook'), target = path.join(here, 'bin', 'texnook.mjs');
 fs.mkdirSync(bin, { recursive: true });
 let linked = true;
 try { fs.symlinkSync(target, link); } catch {
@@ -28,4 +28,4 @@ line(has('codex'), 'Codex', 'optional, for the agent panel');
 line(has('gs') && has('convert') && has('pdfinfo'), 'Draft figure tools', 'optional: Ghostscript, ImageMagick, Poppler');
 if (!linked) console.log(`\n${link} already exists and points elsewhere, so it was left alone. Start the app with:\n\n  node ${target} example\n`);
 else if (!dirs.includes(bin)) console.log(`\nInstalled. Add ${bin} to your PATH, or start it with:\n\n  ${link} example\n`);
-else console.log('\nReady. Try the sample paper:\n\n  tex-studio example\n');
+else console.log('\nReady. Try the sample paper:\n\n  texnook example\n');

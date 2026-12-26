@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tex-studio: local LaTeX editor. Usage: node server.mjs [project-dir] [--port 4380]
+// texnook: local LaTeX editor. Usage: node server.mjs [project-dir] [--port 4380]
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -24,15 +24,15 @@ const ROOT = fs.realpathSync(args[0] ?? '.');
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 // Build products live outside the project so the repo stays clean.
-const CACHE = path.join(process.env.TEX_STUDIO_CACHE ?? path.join(os.homedir(), '.cache', 'tex-studio'), hash(ROOT).slice(0, 12));
+const CACHE = path.join(process.env.TEXNOOK_CACHE ?? path.join(os.homedir(), '.cache', 'texnook'), hash(ROOT).slice(0, 12));
 fs.mkdirSync(CACHE, { recursive: true, mode: 0o700 });
 
-const CONF = process.env.TEX_STUDIO_CONFIG ?? path.join(os.homedir(), '.config', 'tex-studio');
+const CONF = process.env.TEXNOOK_CONFIG ?? path.join(os.homedir(), '.config', 'texnook');
 fs.mkdirSync(CONF, { recursive: true, mode: 0o700 });
 const TOKEN_FILE = path.join(CONF, 'token');
 if (!fs.existsSync(TOKEN_FILE)) fs.writeFileSync(TOKEN_FILE, crypto.randomBytes(24).toString('hex'), { mode: 0o600 });
 const TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
-const COOKIE = `texstudio_${PORT}`;
+const COOKIE = `texnook_${PORT}`;
 const same = (a) => typeof a === 'string' && crypto.timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(TOKEN)));
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.pdf': 'application/pdf', '.bcmap': 'application/octet-stream', '.map': 'application/json' };
@@ -143,9 +143,10 @@ async function compile(main, draft) {
     }
     // Copy PDF and SyncTeX together, so the viewer never reads a half-written file.
     const st = await fsp.stat(base + '.pdf').catch(() => null);
-    let id = latest(main), fresh = false;
+    let id = latest(main);
+    const fresh = !killed && /^Output written on/m.test(log); // the PDF matches the current source, even if there were errors
     if (st && !killed && (st.mtimeMs !== before || id === null || shownDraft.get(main) !== draft)) {
-      id = Date.now(); fresh = true;
+      id = Date.now();
       shownDraft.set(main, draft);
       await fsp.copyFile(base + '.synctex.gz', path.join(view, `${id}.synctex.gz`)).catch(() => {});
       await fsp.copyFile(base + '.pdf', path.join(view, `${id}.pdf`));
@@ -168,7 +169,7 @@ const syncer = createSync(ROOT);
 const agent = createAgent({ root: ROOT, cache: CACHE, tree, write, resolve });
 
 const api = {
-  'GET /api/ping': async () => ({ app: 'tex-studio', root: ROOT }),
+  'GET /api/ping': async () => ({ app: 'texnook', root: ROOT }),
   'POST /api/quit': async () => { setTimeout(quit, 100); return { ok: true }; },
   'GET /api/index': async (q) => { resolve(q.get('main')); return index(ROOT, q.get('main'), await tree()); },
   'GET /api/sync': () => syncer.status(),
@@ -265,7 +266,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Try --port ${PORT + 1}` : e.message); process.exit(1); });
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`tex-studio: ${ROOT}\n\n  http://localhost:${PORT}/?token=${TOKEN}\n`);
+  console.log(`texnook: ${ROOT}\n\n  http://localhost:${PORT}/?token=${TOKEN}\n`);
 });
 function quit() {
   agent.stop();

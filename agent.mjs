@@ -14,7 +14,7 @@ const RULES = `You are helping edit a LaTeX project from inside an editor app. T
 
 export const COMMANDS = {
   // No shell for Claude: it can only read, search and edit files.
-  claude: (session) => ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits',
+  claude: (session) => ['-p', '--append-system-prompt', RULES, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits',
     '--tools', 'Read,Edit,Write,Glob,Grep,WebSearch', '--strict-mcp-config', ...(session ? ['--resume', session] : [])],
   // Approval behaviour comes from the user's own Codex settings.
   codex: (session) => ['exec', '--json', '--skip-git-repo-check', '-s', 'workspace-write', ...(session ? ['resume', session] : []), '-'],
@@ -24,8 +24,10 @@ export const COMMANDS = {
 export function readEvent(agent, e, root) {
   const short = (f) => (f && path.isAbsolute(f) ? path.relative(root, f) || '.' : f ?? '');
   if (agent === 'claude') {
-    if (e.type === 'system' && e.subtype === 'init') return [{ session: e.session_id }];
+    if (e.type === 'system' && e.subtype === 'init') return [{ session: e.session_id, commands: e.slash_commands }];
     if (e.type === 'result' && e.is_error) return [{ error: e.result || e.errors?.join('\n') || 'Claude stopped with an error' }];
+    // Commands such as /usage answer only in the final event.
+    if (e.type === 'result' && typeof e.result === 'string' && e.result.trim()) return [{ final: e.result }];
     if (e.type !== 'assistant' || e.parent_tool_use_id) return [];
     return (e.message?.content ?? []).flatMap((c) => {
       if (c.type === 'text' && c.text.trim()) return [{ text: c.text }];
@@ -93,7 +95,9 @@ export function createAgent({ root, cache, tree, write, resolve }) {
     if (context?.main) about.push(`Main file being compiled: ${context.main}`);
     if (context?.path) about.push(`File open in the editor: ${context.path} (cursor on line ${context.line})`);
     if (context?.selection) about.push(`Selected text, lines ${context.from} to ${context.to}:\n<selection>\n${context.selection}\n</selection>`);
-    const prompt = [session ? '' : RULES, about.join('\n'), `Request:\n${text}`].filter(Boolean).join('\n\n');
+    // Claude only recognises a command when it is the whole message.
+    const command = agent === 'claude' && /^\/[\w:-]+(\s|$)/.test(text.trim());
+    const prompt = command ? text.trim() : [session || agent === 'claude' ? '' : RULES, about.join('\n'), `Request:\n${text}`].filter(Boolean).join('\n\n');
 
     const env = { ...process.env };
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID']) delete env[k];
@@ -101,6 +105,8 @@ export function createAgent({ root, cache, tree, write, resolve }) {
     let buf = '', err = '', finished = false;
     const add = (o) => {
       if (o.session) state.sessions[agent] = o.session;
+      if (Array.isArray(o.commands)) state.commands = o.commands;
+      if (o.final && !turn.items.some((i) => i.kind === 'text')) turn.items.push({ kind: 'text', text: o.final });
       if (o.text) turn.items.push({ kind: 'text', text: o.text });
       if (o.step) turn.items.push({ kind: 'step', text: o.step });
       if (o.error) { turn.error = o.error; }
@@ -184,7 +190,12 @@ export function createAgent({ root, cache, tree, write, resolve }) {
     persist(); return { ok: true };
   }
 
-  const view = () => ({ running: !!before, turns: state.turns.map((t) => ({ ...t, files: t.files.map(({ before: b, after: a, ...f }) => ({ ...f, preview: f.kind === 'created' ? a?.slice(0, 1500) : undefined })) })) });
-  const reset = () => { if (before) throw fail(409, 'The agent is still working'); state = { sessions: {}, turns: [] }; persist(); return { ok: true }; };
+  /** Commands that continue each chat in a normal terminal. */
+  const terminal = () => {
+    const cd = `cd '${root.replaceAll("'", "'\\''")}' && `, s = state.sessions;
+    return { claude: `${cd}claude${s.claude ? ` --resume ${s.claude}` : ''}`, codex: `${cd}codex${s.codex ? ` resume ${s.codex}` : ''}` };
+  };
+  const view = () => ({ running: !!before, commands: state.commands ?? [], terminal: terminal(), turns: state.turns.map((t) => ({ ...t, files: t.files.map(({ before: b, after: a, ...f }) => ({ ...f, preview: f.kind === 'created' ? a?.slice(0, 1500) : undefined })) })) });
+  const reset = () => { if (before) throw fail(409, 'The agent is still working'); state = { sessions: {}, turns: [], commands: state.commands }; persist(); return { ok: true }; };
   return { start, stop, decide, view, reset, userEdit };
 }

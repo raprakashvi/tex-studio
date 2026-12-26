@@ -106,3 +106,22 @@ button:disabled { opacity: .55; cursor: default; }
 .cm-completionDetail { color: var(--dim); font-style: normal; margin-left: 10px; }
 .cm-tooltip-autocomplete ul li[aria-selected] .cm-completionDetail { color: inherit; }
 .cm-tooltip.cm-completionInfo { max-width: 340px; padding: 8px 10px; }
+.tabbar { padding-left: 0; }
+#tabs { flex: 1; display: flex; min-width: 0; height: 100%; overflow-x: auto; scrollbar-width: none; }
+.tab { display: flex; align-items: center; flex: none; border-right: 1px solid var(--line); border-bottom: 2px solid transparent; }
+.tab.on { border-bottom-color: var(--blue); color: var(--ink); }
+.tab button { border: 0; background: none; border-radius: 0; height: 100%; }
+.tab-name { padding: 0 6px 0 12px; }
+.tab.on .tab-name { font-weight: 600; }
+.tab-close { padding: 0 8px 0 4px; color: var(--dim); font-size: 15px; }
+.tab-close:hover { color: var(--red); }
+.tab:only-child .tab-name { padding-right: 12px; }
+.problems-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 12px; background: var(--soft); border-bottom: 1px solid var(--line); }
+#problems .problems-head b { color: inherit; }
+.has-errors { color: var(--red); font-weight: 600; }
+#ask { position: relative; }
+#ask-menu { position: absolute; left: 10px; right: 10px; bottom: calc(100% - 2px); max-height: 220px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px #0002; z-index: 5; }
+#ask-menu div { padding: 4px 10px; cursor: pointer; }
+#ask-menu .on { background: var(--pick); color: var(--blue); }
+#help-keys { border-spacing: 0 5px; margin: 8px 0; }
+#help-keys th { text-align: left; font-weight: 600; padding-right: 22px; white-space: nowrap; }

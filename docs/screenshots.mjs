@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), S = process.argv[2], C = path.join(S, 'coffee-paper');
 fs.cpSync(path.join(HERE, '..', 'example'), C, { recursive: true });
 execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: C });
-const srv = spawn(process.execPath, [path.join(HERE, '..', 'server.mjs'), C, '--port', '4398'], { env: { ...process.env, TEX_STUDIO_CACHE: path.join(S, 'cache'), TEX_STUDIO_CONFIG: path.join(S, 'conf') } });
+const srv = spawn(process.execPath, [path.join(HERE, '..', 'server.mjs'), C, '--port', '4398'], { env: { ...process.env, TEXNOOK_CACHE: path.join(S, 'cache'), TEXNOOK_CONFIG: path.join(S, 'conf') } });
 let out = '';
 srv.stdout.on('data', (d) => { out += d; });
 srv.stderr.on('data', (d) => console.log('SERVER', String(d)));
@@ -24,7 +24,7 @@ try {
   p.on('console', (m) => ['error', 'warn'].includes(m.type()) && console.log('CONSOLE', m.text()));
   await p.setViewport({ width: 1500, height: 860, deviceScaleFactor: 1.6 });
   await p.goto(out.match(/http\S+/)[0]);
-  await p.waitForFunction(() => document.querySelector('#path').textContent === 'paper.tex');
+  await p.waitForFunction(() => document.querySelector('#tabs .on')?.title === 'paper.tex');
   const label = (sel, text, ms = 90000) => p.waitForFunction((s, t) => document.querySelector(s).textContent === t, { timeout: ms }, sel, text);
   const shot = (name, clip) => p.screenshot({ path: path.join(HERE, name), clip });
   await p.click('#compile');
