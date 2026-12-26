@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>TeX Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231f5f8b'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='serif'>T</text></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <button id="toggle-side" class="quiet" title="Show or hide files">☰</button>
+  <strong id="project"></strong>
+  <span id="save-state" role="status"></span>
+  <span class="grow"></span>
+  <label>Main file <select id="main"></select></label>
+  <label class="check"><input type="checkbox" id="auto"> Auto compile</label>
+  <label class="check" id="draft-box" title="Uses small copies of the figures, so the PDF loads faster. Your figures are not changed."><input type="checkbox" id="draft"> Draft figures</label>
+  <button id="sync" title="Commit, pull and push with GitHub">Sync</button>
+  <button id="compile" class="primary" data-key="S">Compile</button>
+  <button id="toggle-agent" data-key="K">Agent</button>
+</header>
+<main id="panes">
+  <aside id="side">
+    <div class="side-head"><h2>Files</h2><button id="new-file" class="quiet" title="New file">+</button></div>
+    <nav id="files"></nav>
+    <div class="side-head"><h2>Outline</h2></div>
+    <nav id="outline"></nav>
+  </aside>
+  <div class="divider" data-for="side"></div>
+  <section id="edit-pane">
+    <div class="bar"><span id="path"></span><span class="grow"></span><button id="to-pdf" class="quiet" data-key="J">Show in PDF →</button></div>
+    <div id="banner" hidden></div>
+    <div id="editor"></div>
+  </section>
+  <div class="divider" data-for="edit-pane"></div>
+  <section id="pdf-pane">
+    <div class="bar">
+      <button id="zoom-out" class="quiet" title="Zoom out">−</button>
+      <button id="zoom-fit" class="quiet" title="Fit to width">Fit</button>
+      <button id="zoom-in" class="quiet" title="Zoom in">+</button>
+      <span id="page-info"></span>
+      <span class="grow"></span>
+      <a id="open-pdf" target="_blank" hidden>Open PDF</a>
+      <button id="show-problems" class="quiet">Problems</button>
+    </div>
+    <div id="pdf"><p id="pdf-empty">Press Compile to build the PDF.</p></div>
+    <div id="problems" hidden></div>
+  </section>
+  <div class="divider" data-for="agent-pane" data-side="right"></div>
+  <section id="agent-pane">
+    <div class="bar">
+      <select id="agent-name" aria-label="Agent"><option value="claude">Claude</option><option value="codex">Codex</option></select>
+      <span class="grow"></span>
+      <button id="agent-reset" class="quiet">New chat</button>
+    </div>
+    <div id="chat"></div>
+    <form id="ask">
+      <div id="ask-context"></div>
+      <textarea id="ask-text" rows="3" placeholder="Ask for an edit, or ask about the paper" aria-label="Message to the agent"></textarea>
+      <div class="ask-row"><span id="ask-note" role="status"></span><button id="ask-send" class="primary">Send</button></div>
+    </form>
+  </section>
+</main>
+<dialog id="sync-dialog">
+  <form method="dialog">
+    <h2>Sync with GitHub</h2>
+    <p id="sync-info"></p>
+    <div id="sync-files"></div>
+    <label id="sync-label">Message <input id="sync-message" autocomplete="off"></label>
+    <p id="sync-error" role="alert"></p>
+    <div class="ask-row"><button value="cancel" type="button" id="sync-cancel">Close</button><button id="sync-go" type="submit" class="primary">Sync</button></div>
+  </form>
+</dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
