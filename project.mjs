@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const strip = (s) => s.replace(/(^|[^\\])%.*$/gm, '$1');
-const plain = (s) => s.replace(/\\["'`^~=.][{]?([a-zA-Z])[}]?/g, '$1').replace(/\\[a-zA-Z]+\s*/g, '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+const plain = (s) => s.replace(/\\((?:La|Bib)?TeX)\b\s*/g, '$1').replace(/\\["'`^~=.][{]?([a-zA-Z])[}]?/g, '$1').replace(/\\[a-zA-Z]+\s*/g, '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
 
 /** Parse BibTeX entries, tolerating nested braces and quoted values. */
 export function parseBib(text) {

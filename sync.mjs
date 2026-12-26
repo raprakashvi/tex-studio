@@ -11,9 +11,11 @@ export function createSync(root) {
   const stop = (msg, status = 409) => { throw Object.assign(new Error(msg), { status }); };
 
   async function status() {
-    const s = await git('status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all');
+    const s = await git('status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--', '.');
     if (!s.ok) return { repo: false };
-    const files = s.out.split('\0').filter(Boolean).map((l) => ({ path: l.slice(3), kind: l.startsWith('??') ? 'new' : l.slice(0, 2).includes('D') ? 'deleted' : 'changed' }));
+    // The project may be a folder inside a larger repository; git lists paths from the top.
+    const prefix = (await git('rev-parse', '--show-prefix')).out.trim();
+    const files = s.out.split('\0').filter(Boolean).map((l) => ({ path: l.slice(3 + prefix.length), kind: l.startsWith('??') ? 'new' : l.slice(0, 2).includes('D') ? 'deleted' : 'changed' }));
     const branch = (await git('branch', '--show-current')).out.trim();
     const up = await git('rev-parse', '--abbrev-ref', '@{u}');
     const n = up.ok ? (await git('rev-list', '--count', '@{u}..HEAD')).out.trim() : '0';

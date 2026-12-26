@@ -578,7 +578,7 @@ function drawChat() {
   const name = { claude: 'Claude', codex: 'Codex' };
   c.replaceChildren(...agentView.turns.flatMap((t) => {
     const steps = t.items.filter((i) => i.kind === 'step'), live = t.status === 'running';
-    const out = [el('div', { className: 'you' }, t.selection ? el('small', { textContent: `${t.selection.path.split('/').at(-1)}, lines ${t.selection.from}–${t.selection.to}` }) : '', t.text)];
+    const out = [el('div', { className: 'you' }, t.selection ? el('small', { textContent: `${t.selection.path.split('/').at(-1)}, ${t.selection.from === t.selection.to ? `line ${t.selection.from}` : `lines ${t.selection.from}–${t.selection.to}`}` }) : '', t.text)];
     const reply = el('div', { className: 'reply' }, el('b', { textContent: name[t.agent] }));
     if (steps.length && !live) reply.append(el('details', {}, el('summary', { textContent: `${steps.length} step${steps.length > 1 ? 's' : ''}` }), ...steps.map((s) => el('div', { className: 'step', textContent: s.text }))));
     for (const i of t.items) if (i.kind === 'text') reply.append(el('p', { textContent: i.text }));

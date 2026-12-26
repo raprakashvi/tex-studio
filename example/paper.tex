@@ -1,0 +1,74 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,booktabs,tikz}
+\usepackage[colorlinks,allcolors=blue!60!black]{hyperref}
+\usepackage[nameinlink]{cleveref}
+
+\title{How Long Until the Coffee Is Drinkable?}
+\author{A Sample Paper for TeX Studio}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We apply a classical cooling model to a cup of coffee and estimate when it
+reaches a comfortable temperature. The numbers are illustrative.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+It is a well known fact that coffee is very often served at a temperature that is actually too hot to drink right away, and so people basically have to wait for some amount of time before they are able to drink it.
+We ask how long that wait is, using the cooling law of Newton~\cite{newton1701scala}.
+
+\section{Model}
+\label{sec:model}
+Let $T(t)$ be the coffee temperature after $t$ minutes in a room at
+temperature $T_a$. The rate of cooling is proportional to the difference:
+\begin{equation}
+  \frac{dT}{dt} = -k\,(T - T_a), \qquad T(t) = T_a + (T_0 - T_a)\,e^{-kt}.
+  \label{eq:cooling}
+\end{equation}
+
+\section{Results}
+\label{sec:results}
+\Cref{fig:cooling} plots \cref{eq:cooling} for the values in \cref{tab:values}.
+The coffee reaches $60\,^\circ$C after about 14 minutes.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=0.2cm,y=0.045cm]
+    \draw[->] (0,0) -- (44,0) node[right] {$t$ (min)};
+    \draw[->] (0,0) -- (0,100) node[above] {$T$ ($^\circ$C)};
+    \foreach \x in {10,20,30,40} \draw (\x,1) -- (\x,-1) node[below] {\x};
+    \foreach \y in {20,40,60,80} \draw (0.4,\y) -- (-0.4,\y) node[left] {\y};
+    \fill[orange!20] (0,50) rectangle (42,60);
+    \draw[dashed,gray] (0,20) -- (42,20) node[right] {$T_a$};
+    \draw[very thick,blue!60!black,domain=0:42,samples=60] plot (\x,{20+70*exp(-0.04*\x)});
+  \end{tikzpicture}
+  \caption{Predicted cooling curve. The shaded band is a comfortable range.}
+  \label{fig:cooling}
+\end{figure}
+
+\begin{table}[ht]
+  \centering
+  \caption{Values used in the example.}
+  \label{tab:values}
+  \begin{tabular}{lll}
+    \toprule
+    Symbol & Meaning & Value \\
+    \midrule
+    $T_0$ & Starting temperature & $90\,^\circ$C \\
+    $T_a$ & Room temperature & $20\,^\circ$C \\
+    $k$ & Cooling rate & $0.04$ per minute \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Conclusion}
+Wait about a quarter of an hour. This document was typeset with
+\LaTeX~\cite{lamport1994latex}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

@@ -64,4 +64,6 @@ if (!port) {
 fs.writeFileSync(LAST, root);
 const url = `http://localhost:${port}/?token=${token()}`;
 console.log(`\nTeX Studio is running for ${path.basename(root)}\n\nOpen this link:\n\n  ${url}\n\nTo stop it: tex-studio stop\n`);
-if (process.env.BROWSER && !process.env.TEX_STUDIO_NO_OPEN) spawn(process.env.BROWSER, [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+// Cursor and VS Code set BROWSER, which works even over SSH. Otherwise use the desktop's own opener.
+const opener = process.env.BROWSER || (process.env.SSH_CONNECTION ? '' : process.platform === 'darwin' ? 'open' : process.env.DISPLAY || process.env.WAYLAND_DISPLAY ? 'xdg-open' : '');
+if (opener && !process.env.TEX_STUDIO_NO_OPEN) spawn(opener, [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();

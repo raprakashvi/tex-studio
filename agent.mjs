@@ -10,7 +10,7 @@ const RULES = `You are helping edit a LaTeX project from inside an editor app. T
 - Do not commit, push, or run git commands that change anything. Do not delete or rename files unless asked.
 - Do not compile; the app does that when you finish.
 - Never invent citations, data or results.
-- Reply briefly in plain language.`;
+- Reply briefly in plain language, as plain text without Markdown. The app already shows your edits, so do not repeat them.`;
 
 export const COMMANDS = {
   // No shell for Claude: it can only read, search and edit files.

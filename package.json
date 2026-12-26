@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "setup": "node setup.mjs",
     "build": "node build.mjs",
     "start": "node server.mjs",
     "test": "node --test"
@@ -18,10 +19,17 @@
     "@lezer/highlight": "^1.2.5",
     "codemirror": "^6.0.2",
     "diff": "^10.0.1",
-    "pdfjs-dist": "^4.10.38"
+    "pdfjs-dist": "^4.10.38",
+    "esbuild": "^0.28.2"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
     "puppeteer-core": "^23.11.1"
+  },
+  "description": "Local LaTeX editor in the browser, with Claude and Codex",
+  "bin": {
+    "tex-studio": "bin/tex-studio.mjs"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

@@ -11,6 +11,9 @@ test('parseBib handles nested braces, quotes and accents', () => {
   const b = parseBib('@article{a1,\n title={The {OCT} of {\\"o}},\n author={M{\\"u}ller, Jan and Fan, Y. and Xu, L.}, year=2024 }\n@string{x="y"}\n@misc{b:2, title = "Quoted {T}itle", author="Ann Lee", year="2020"}');
   assert.deepEqual(b.map((e) => [e.key, e.title, e.author, e.year]), [['a1', 'The OCT of o', 'Muller et al.', '2024'], ['b:2', 'Quoted Title', 'Lee', '2020']]);
 });
+test('parseBib keeps TeX logos in titles', () => {
+  assert.equal(parseBib('@book{k, title={The {\\TeX}book}}')[0].title, 'The TeXbook');
+});
 test('parseLabels skips comments and adds context', () => {
   assert.deepEqual(parseLabels('\\section{Intro}\n\\label{sec:i}\n% \\label{no}', 'm.tex'), [{ label: 'sec:i', file: 'm.tex', line: 2, near: 'Intro' }]);
 });
@@ -38,5 +41,9 @@ test('sync commits, merges, pushes, and backs out of conflicts', async () => {
   await assert.rejects(A.sync({ message: 'clash', paths: ['m.tex'] }), /Nothing was pushed.*m\.tex/s);
   assert.equal(read(a, 'm.tex'), 'A\n2\n3\n4\nCLASH\n', 'my text is untouched');
   assert.equal(read(a, 'skip me.tex'), 'private'); assert.equal((await A.status()).busy, false);
+  fs.mkdirSync(path.join(b, 'sub')); put(b, 'sub/x.tex', 'x'); put(b, 'top.tex', 't');
+  const sub = createSync(path.join(b, 'sub'));
+  assert.deepEqual((await sub.status()).files, [{ path: 'x.tex', kind: 'new' }], 'a subfolder project lists only its own files');
+  assert.equal((await sub.sync({ message: 'sub', paths: ['x.tex'] })).pushed, 1);
   await assert.rejects(A.sync({ message: ' ', paths: ['skip me.tex'] }), /message/);
 });

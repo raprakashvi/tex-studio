@@ -254,7 +254,9 @@ const server = http.createServer(async (req, res) => {
     const dist = path.join(HERE, 'dist');
     const file = path.join(dist, path.normalize(url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname)));
     if (!file.startsWith(dist + path.sep)) throw new HttpError(404, 'Not found');
-    await sendFile(req, res, file);
+    // The browser itself blocks this page from contacting any other computer.
+    const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+    await sendFile(req, res, file, file.endsWith('.html') ? { 'content-security-policy': csp } : {});
   } catch (e) {
     if (res.headersSent) return res.destroy();
     if (!e.status) console.error(e);
