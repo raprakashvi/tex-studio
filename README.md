@@ -23,7 +23,7 @@ That opens a sample paper. To open your own:
 texnook ~/papers/my-paper
 ```
 
-It can be a paper, a thesis, slides, a CV or a response to reviewers: any folder with a `.tex` file that compiles with pdfLaTeX. Next time, plain `texnook` reopens the last one. `texnook stop` closes it.
+It can be a paper, a thesis, slides, a CV or a response to reviewers: any folder with a `.tex` file that compiles with pdfLaTeX, XeLaTeX or LuaLaTeX. Next time, plain `texnook` reopens the last one. `texnook stop` closes it.
 
 ## What you'll know from Overleaf
 
@@ -31,7 +31,9 @@ It can be a paper, a thesis, slides, a CV or a response to reviewers: any folder
 - **Cmd/Ctrl+S** compiles, or turn on Auto compile.
 - Double-click the PDF to jump to the source. **Cmd/Ctrl+J** goes the other way.
 - Click an error to reach its line.
-- Your work saves by itself.
+- Your work saves by itself, and **History** brings back earlier versions of a file.
+- Search all files (**Cmd/Ctrl+Shift+F**) or inside the PDF.
+- Drag in figures, or paste a screenshot to get a `figure` block. Rename or delete files from the **⋯** menu.
 - **Sync** commits the files you tick, then pulls and pushes to GitHub.
 
 ## What it uses
@@ -44,6 +46,22 @@ It can be a paper, a thesis, slides, a CV or a response to reviewers: any folder
 | **Your GitHub** | The repository your paper is already in. |
 
 The agent and GitHub are optional.
+
+## Tools
+
+| | |
+|---|---|
+| **Find papers** (Alt/Option+P) | Search by title, author or topic, tick the ones you want, then copy their BibTeX or add it to your `.bib`. |
+| **Word count** | Per section, counted by `texcount`. |
+| **Check references** | Missing, unused, repeated and incomplete entries. The agent can check each one against the web. |
+| **Add citation by DOI** | Paste a DOI or arXiv ID to get its BibTeX entry. |
+| **Changes PDF** | Marks what changed since a commit, using `latexdiff`. |
+| **Submission zip** | Only the files your paper uses, comments removed, `.bbl` included, then checked by compiling it alone. |
+| **Deleted files** | Put back anything you deleted in TeXnook. |
+
+## Comments
+
+Select text and press **Comment** (Alt/Option+M). Reply, resolve, or click **Ask agent** to have it addressed. Comments are small files in `.texnook/comments`, so **Sync** shares them with co-authors. They are signed with your git name.
 
 ## Autocomplete
 
@@ -62,6 +80,8 @@ Select some text, press **Cmd/Ctrl+K**, and type a request:
 - *Make this paragraph shorter.*
 - *Why doesn't this compile?*
 - *Does the abstract match the results?*
+
+The agent gets the errors from your last compile, the log and the PDF. **Fix with agent** sits beside each error, and **Show the agent this PDF page** lets it see layout and figures.
 
 Edits go straight into your file and show up as word-by-word changes. **Accept** keeps one, **Reject** takes it back out.
 
@@ -83,14 +103,20 @@ If you already run an agent in a terminal, keep doing that. Its edits appear on 
 | Alt/Option and + or − | Larger or smaller editor text (Alt/Option+0 resets) |
 | Cmd/Ctrl+K | Ask the agent |
 | Cmd/Ctrl+J | Show this line in the PDF |
+| Cmd/Ctrl+Shift+F | Search all files |
+| Alt/Option+M | Comment on the selection |
+| Alt/Option+P | Find papers |
 
 ## FAQ
 
 **Does my paper leave my computer?**
-Only if you message an agent or click Sync. Claude Code and Codex send what they read to Anthropic or OpenAI, as they do in your terminal. Sync pushes to your GitHub repository. The app has no tracking, and its page is blocked from contacting any other site.
+Only if you message an agent, click Sync, search for papers (your search words go to OpenAlex and Crossref) or look up a DOI (which asks doi.org). Claude Code and Codex send what they read to Anthropic or OpenAI, as they do in your terminal. Sync pushes to your GitHub repository. The app has no tracking, and its page is blocked from contacting any other site.
 
 **What can an agent do to my files?**
 It works only when you send a message, and you can stop it with **Esc**. Claude can read, search and edit files and search the web, but it can't run commands. Codex can run commands, following your own Codex approval settings.
+
+**Where are history and deleted files kept?**
+In `~/.local/share/texnook`, outside your project, so they are never committed. History is per file and starts when you first open it in TeXnook.
 
 **Can I work with co-authors on Overleaf?**
 Yes, through GitHub. Link the Overleaf project to a repository; they push from Overleaf and you click Sync. If you both changed the same lines, Sync pushes nothing and names the files. There is no live co-editing.
@@ -99,7 +125,7 @@ Yes, through GitHub. Link the Overleaf project to a repository; they push from O
 Yes. Install it there and run `texnook` in a Cursor or VS Code terminal; your browser opens by itself. With plain SSH, connect using `ssh -L 4380:localhost:4380 you@server` and open the link it prints.
 
 **Does it support XeLaTeX or LuaLaTeX?**
-Not yet. It compiles with pdfLaTeX.
+Yes. It picks XeLaTeX or LuaLaTeX from the packages you load. To choose yourself, put `% !TEX program = xelatex` at the top of the main file.
 
 **My PDF is slow to load. What can I do?**
 Turn on **Draft figures**. It compiles with small copies of your large figures and leaves the originals alone. It needs Ghostscript, ImageMagick and Poppler.
@@ -108,14 +134,14 @@ Turn on **Draft figures**. It compiles with small copies of your large figures a
 A password the app makes for itself, so other people using the same computer can't open your paper. Your browser remembers it.
 
 **Which systems does it run on?**
-It is built and tested on Linux with Chrome. macOS should work but hasn't been tested. Windows isn't supported, though WSL may work.
+Linux and macOS, with Chrome. Windows isn't supported, though WSL may work.
 
 **Is it connected to Overleaf?**
 No. TeXnook is an independent project and shares no code with Overleaf.
 
 ## For developers
 
-`server.mjs` is the server, `web/` the page, `agent.mjs` runs the agents, and `review.mjs` handles accept and reject.
+`server.mjs` is the server, `web/` the page, `agent.mjs` runs the agents, `paper.mjs` does the Tools menu, `files.mjs` handles files and history, `comments.mjs` and `papers.mjs` do comments and paper search, and `review.mjs` handles accept and reject.
 
 ```bash
 npm install && npm run build
@@ -123,6 +149,7 @@ npm test
 node e2e/agent.mjs /tmp/ts-agent fake      # browser tests need Chrome
 node e2e/editing.mjs /tmp/ts-editing
 node e2e/launcher.mjs /tmp/ts-launcher
+node e2e/tools.mjs /tmp/ts-tools             # needs LaTeX
 node docs/screenshots.mjs /tmp/ts-shots    # remakes the pictures; uses your Claude account
 ```
 

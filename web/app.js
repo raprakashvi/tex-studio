@@ -8,8 +8,9 @@ import { tags as t } from '@lezer/highlight';
 import { diffWordsWithSpace } from 'diff';
 import { acceptCompletion } from '@codemirror/autocomplete';
 import { completions } from './complete.js';
+import { features } from './features.js';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
+import { EventBus, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
 const $ = (id) => document.getElementById(id);
@@ -39,6 +40,17 @@ const flashField = StateField.define({
   },
   provide: (f) => EditorView.decorations.from(f),
 });
+// Commented text. The marks move with edits until they are next worked out.
+const setMarks = StateEffect.define();
+const markField = StateField.define({
+  create: () => Decoration.none,
+  update(d, tr) {
+    d = d.map(tr.changes);
+    for (const e of tr.effects) if (e.is(setMarks)) d = Decoration.set(e.value.map((m) => Decoration.mark({ class: 'cm-comment', attributes: { 'data-comment': m.id } }).range(m.from, m.to)), true);
+    return d;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
 const colors = HighlightStyle.define([
   { tag: [t.tagName, t.keyword], color: '#1f5f8b' },
   { tag: t.comment, color: '#71808e', fontStyle: 'italic' },
@@ -64,6 +76,7 @@ async function refreshIndex() {
 
 const docs = new Map(); // path -> { state, version, dirty, conflict, scroll }
 let open = null;
+let extra; // search, file management and tools, from features.js
 let saveTimer, autoTimer, outlineTimer;
 
 const view = new EditorView({ parent: $('editor'), state: EditorState.create({ extensions: [EditorState.readOnly.of(true)] }) });
@@ -122,7 +135,8 @@ function makeState(path, content) {
     extensions: [
       crlf ? EditorState.lineSeparator.of('\r\n') : [],
       shortcuts, basicSetup, skipSpelling,
-      /\.(tex|tikz|cls|sty)$/.test(path) ? EditorState.languageData.of(() => [{ autocomplete: complete }]) : [], keymap.of([indentWithTab]), EditorView.lineWrapping, flashField,
+      /\.(tex|tikz|cls|sty)$/.test(path) ? EditorState.languageData.of(() => [{ autocomplete: complete }]) : [], keymap.of([indentWithTab]), EditorView.lineWrapping, flashField, markField,
+      EditorView.domEventHandlers({ click: (e) => { const id = e.target.closest?.('[data-comment]')?.dataset.comment; if (id) extra.reveal(id); } }),
       /\.(tex|cls|sty|tikz|bib|def|cfg|bbx|cbx)$/.test(path) ? StreamLanguage.define(stex) : [],
       syntaxHighlighting(colors),
       EditorView.contentAttributes.of({ spellcheck: 'true', 'aria-label': 'Source editor' }),
@@ -173,7 +187,7 @@ function applyDisk(path, { content, version }) {
   while (b < cur.length - a && b < next.length - a && cur[cur.length - 1 - b] === next[next.length - 1 - b]) b++;
   view.dispatch({ changes: { from: a, to: cur.length - b, insert: view.state.toText(next.slice(a, next.length - b)) }, annotations: fromDisk.of(true) });
   Object.assign(d, { version, dirty: false, conflict: false });
-  drawBanner(); drawOutline();
+  drawBanner(); drawOutline(); extra.mark();
 }
 
 async function checkDisk() {
@@ -223,6 +237,7 @@ async function openFile(path, line) {
     // Opening a paper makes it the one to compile and show.
     if (project.files.some((f) => f.path === path && f.main) && $('main').value !== path) { $('main').value = path; $('main').onchange(); }
     drawFiles(); drawOutline(); drawBanner(); drawContext();
+    extra.mark();
     checkDisk().catch(() => {});
   }
   if (line) {
@@ -295,7 +310,9 @@ function drawFiles() {
       a.style.setProperty('--depth', depth);
       if (f.kind === 'text') a.onclick = (e) => { e.preventDefault(); openFile(f.path); };
       else a.target = '_blank';
-      out.push(a);
+      const more = el('button', { className: 'file-more', textContent: '⋯', title: `Rename or delete ${f.name}`, ariaLabel: `Rename or delete ${f.name}`, onclick: () => extra.fileMenu(f.path) });
+      a.oncontextmenu = (e) => { e.preventDefault(); extra.fileMenu(f.path); };
+      out.push(el('div', { className: 'file-row' }, a, more));
     }
     return out;
   };
@@ -332,6 +349,7 @@ async function refreshProject() {
   $('draft-box').hidden = !project.draft;
   refreshIndex().catch(() => {});
   drawFiles();
+  extra.refresh();
 }
 
 $('new-file').onclick = async () => {
@@ -361,7 +379,7 @@ async function compile() {
       drawProblems(r);
       if (r.id) await loadPdf(main, r.id);
     }
-    say(r.ok ? `Compiled in ${(r.ms / 1000).toFixed(1)} s` : r.fresh ? 'Compiled with errors' : 'Compile failed');
+    say(r.ok ? `Compiled in ${(r.ms / 1000).toFixed(1)} s${r.engine === 'pdflatex' ? '' : ` with ${r.engine}`}` : r.fresh ? 'Compiled with errors' : 'Compile failed');
   } catch (e) { say(e.message); }
   compiling = false;
   btn.textContent = 'Compile'; btn.classList.remove('busy');
@@ -379,10 +397,15 @@ function drawProblems(r) {
   const boxes = r.problems.filter((p) => p.level === 'box');
   $('show-problems').classList.toggle('has-errors', errors.length > 0);
   $('show-problems').textContent = errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}` : warnings.length ? `${warnings.length} warning${warnings.length > 1 ? 's' : ''}` : 'No problems';
+  const fix = (p) => el('button', { className: 'fix', textContent: 'Fix with agent', onclick: async () => {
+    if (p.file) await openFile(p.file, p.line ?? undefined);
+    askAgent(`Fix this compile error${p.file ? ` in ${p.file}${p.line ? `, line ${p.line}` : ''}` : ''}: ${p.message}`);
+  } });
+  const withFix = (p) => (p.level === 'error' ? el('div', { className: 'problem' }, row(p), fix(p)) : row(p));
   const row = (p) => el('button', { className: `row ${p.level}`, onclick: () => p.file && openFile(p.file, p.line) },
     el('b', { textContent: p.level === 'error' ? 'Error: ' : p.level === 'warning' ? 'Warning: ' : '' }), p.message,
     el('span', { className: 'where', textContent: p.file ? `${p.file}${p.line ? `, line ${p.line}` : ''}` : '' }));
-  $('problems').replaceChildren(el('div', { className: 'problems-head' }, el('b', { textContent: 'Problems' }), el('button', { className: 'quiet', id: 'hide-problems', textContent: 'Minimize', onclick: () => showProblems(false) })), ...[...errors, ...warnings].map(row),
+  $('problems').replaceChildren(el('div', { className: 'problems-head' }, el('b', { textContent: 'Problems' }), el('button', { className: 'quiet', id: 'hide-problems', textContent: 'Minimize', onclick: () => showProblems(false) })), ...[...errors, ...warnings].map(withFix),
     el('details', {}, el('summary', { textContent: `Layout notes (${boxes.length})` }), ...boxes.map(row)),
     el('details', {}, el('summary', { textContent: 'Raw log' }), el('pre', { textContent: r.log })));
   // Once you minimize or open the panel it stays that way. Until then it opens only for errors.
@@ -410,9 +433,12 @@ async function loadPdf(main, id) {
   $('pdf').append(box);
   const eventBus = new EventBus();
   const linkService = new PDFLinkService({ eventBus, externalLinkTarget: 2 });
-  const viewer = new PDFViewer({ container: box, viewer: inner, eventBus, linkService, removePageBorders: true });
+  const findController = new PDFFindController({ eventBus, linkService });
+  const viewer = new PDFViewer({ container: box, viewer: inner, eventBus, linkService, findController, removePageBorders: true });
+  const count = ({ matchesCount: m }) => { if (pdf?.box === box) $('find-count').textContent = $('find').value ? (m.total ? `${m.current} of ${m.total}` : 'No matches') : ''; };
+  eventBus.on('updatefindmatchescount', count); eventBus.on('updatefindcontrolstate', count);
   linkService.setViewer(viewer);
-  const next = { main, id, box, viewer, task };
+  const next = { main, id, box, viewer, task, eventBus };
   // Build the new view behind the old one and swap once it has drawn, so there is no flash.
   await new Promise((done) => {
     eventBus.on('pagesinit', () => {
@@ -435,6 +461,17 @@ async function loadPdf(main, id) {
   eventBus.on('pagechanging', info); info();
   box.addEventListener('dblclick', (e) => showInSource(e, next));
 }
+
+function findInPdf(again, back) {
+  if (!pdf) return;
+  pdf.eventBus.dispatch('find', { source: window, type: again ? 'again' : '', query: $('find').value, caseSensitive: false, entireWord: false, highlightAll: true, findPrevious: back, matchDiacritics: false });
+  if (!$('find').value) $('find-count').textContent = '';
+}
+$('find').oninput = () => findInPdf(false, false);
+$('find').onkeydown = (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); findInPdf(true, e.shiftKey); }
+  if (e.key === 'Escape') { $('find').value = ''; findInPdf(false, false); }
+};
 
 async function showInSource(e, p) {
   const page = e.target.closest('.page'); if (!page) return;
@@ -541,9 +578,9 @@ $('sync-dialog').querySelector('form').onsubmit = async (e) => {
 
 // ---------- Agent ----------
 const mod = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
-const KEYS = [['S', 'Compile'], ['B', 'Bold'], ['I', 'Italic'], ['/', 'Comment or uncomment lines'], ['F', 'Find and replace'], ['J', 'Show this line in the PDF'], ['K', 'Ask the agent'], ['Z', 'Undo']];
+const KEYS = [['S', 'Compile'], ['B', 'Bold'], ['I', 'Italic'], ['/', 'Comment or uncomment lines'], ['F', 'Find and replace'], ['J', 'Show this line in the PDF'], ['Shift+F', 'Search all files'], ['K', 'Ask the agent'], ['Z', 'Undo']];
 const alt = mod === '⌘' ? '⌥' : 'Alt+';
-$('help-keys').replaceChildren(...[...KEYS.map(([k, d]) => [mod + k, d]), ['Tab', 'Accept a suggestion'], [`${alt}1 to ${alt}9`, 'Go to a file tab'], [`${alt}[ and ${alt}]`, 'Previous or next file tab'], [`${alt}+ and ${alt}−`, 'Larger or smaller editor text'], [`${alt}0`, 'Reset the editor text size'], ['Double-click the PDF', 'Go to the source'], ['/ in the agent box', 'Claude commands'], ['↑ in the agent box', 'Earlier messages'], ['Esc in the agent box', 'Stop the agent']].map(([k, d]) => el('tr', {}, el('th', { textContent: k }), el('td', { textContent: d }))));
+$('help-keys').replaceChildren(...[...KEYS.map(([k, d]) => [mod + k, d]), ['Tab', 'Accept a suggestion'], [`${alt}1 to ${alt}9`, 'Go to a file tab'], [`${alt}[ and ${alt}]`, 'Previous or next file tab'], [`${alt}+ and ${alt}−`, 'Larger or smaller editor text'], [`${alt}0`, 'Reset the editor text size'], [`${alt}M`, 'Comment on the selection'], [`${alt}P`, 'Find papers'], ['Double-click the PDF', 'Go to the source'], ['/ in the agent box', 'Claude commands'], ['↑ in the agent box', 'Earlier messages'], ['Esc in the agent box', 'Stop the agent']].map(([k, d]) => el('tr', {}, el('th', { textContent: k }), el('td', { textContent: d }))));
 $('font-up').title = `Larger text (${alt}+)`; $('font-down').title = `Smaller text (${alt}−)`;
 $('help').onclick = () => $('help-dialog').showModal();
 for (const b of document.querySelectorAll('[data-key]')) b.title = `${b.textContent.trim()} (${mod}${b.dataset.key})`;
@@ -552,7 +589,7 @@ function showAgent(on) {
   document.body.classList.toggle('with-agent', on);
   remember('agent-open', on ? '1' : '0');
 }
-function focusAgent() { showAgent(true); $('ask-text').focus(); }
+function focusAgent() { showAgent(true); extra.showAgent(); $('ask-text').focus(); }
 $('toggle-agent').onclick = () => (document.body.classList.contains('with-agent') ? showAgent(false) : focusAgent());
 $('agent-name').onchange = () => remember('agent', $('agent-name').value);
 
@@ -584,6 +621,25 @@ async function pollAgent() {
   }
 }
 
+/** A picture of the PDF page on screen, so the agent can see layout and figures. */
+async function pageContext() {
+  if (!pdf) return {};
+  const doc = pdf.viewer.pdfDocument, out = { page: pdf.viewer.currentPageNumber, pages: doc.numPages };
+  if (!$('ask-page').checked) return out;
+  const page = await doc.getPage(out.page);
+  const viewport = page.getViewport({ scale: Math.min(2, 1400 / page.getViewport({ scale: 1 }).width) });
+  const canvas = el('canvas', { width: viewport.width, height: viewport.height });
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  return { ...out, pageImage: canvas.toDataURL('image/png').split(',')[1] };
+}
+function askAgent(text) {
+  showAgent(true);
+  extra.showAgent();
+  if (agentView.running) return note('The agent is still working');
+  $('ask-text').value = text;
+  send();
+}
+
 async function send() {
   const text = $('ask-text').value.trim();
   if (!text || agentView.running) return;
@@ -592,7 +648,7 @@ async function send() {
   try {
     for (const p of docs.keys()) if (!(await save(p))) throw new Error('Resolve the save conflict first');
     const line = view.state.doc.lineAt(view.state.selection.main.head).number;
-    await call('POST', '/api/agent', { agent: $('agent-name').value, text, context: { main: $('main').value, path: open, line, ...selected() } });
+    await call('POST', '/api/agent', { agent: $('agent-name').value, text, context: { main: $('main').value, path: open, line, ...selected(), ...(await pageContext()) } });
     $('ask-text').value = ''; note('');
     await pollAgent();
     $('chat').scrollTop = $('chat').scrollHeight;
@@ -712,6 +768,42 @@ function drawChat() {
   if (!agentView.turns.length) c.append(el('div', { className: 'none', textContent: 'Select text in the editor and ask for a change, such as “tighten this paragraph”. You accept or reject each edit here.' }));
   c.scrollTop = stick ? c.scrollHeight : top;
 }
+
+// ---------- Shared with features.js ----------
+async function saveAll() { for (const p of docs.keys()) if (!(await save(p))) throw new Error('Resolve the save conflict first'); }
+/** Drop a file that no longer has this name. Returns whether it was the one open. */
+function forget(path) {
+  const was = path === open;
+  tabs = tabs.filter((t) => t !== path);
+  docs.delete(path);
+  if (was) { open = null; view.setState(EditorState.create({ extensions: [EditorState.readOnly.of(true)] })); }
+  drawTabs();
+  return was;
+}
+const openAny = async () => { const next = tabs.at(-1) ?? $('main').value; if (next) await openFile(next); else drawFiles(); };
+async function afterDiskChange() { await refreshProject(); await checkDisk(); compile(); }
+async function restore(path, content) {
+  await openFile(path);
+  const d = docs.get(path);
+  if (!(await save(path))) throw new Error('Resolve the save conflict first');
+  const r = await call('PUT', '/api/file', { path, content, version: d.version, restore: true });
+  applyDisk(path, { content, version: r.version });
+}
+function insert(text, at = view.state.selection.main.head) {
+  const line = view.state.doc.lineAt(at);
+  const from = line.text.trim() ? line.to : line.from;
+  view.dispatch({ changes: { from, insert: `${line.text.trim() ? '\n' : ''}${text}` }, scrollIntoView: true, userEvent: 'input' });
+  view.focus();
+}
+extra = features({
+  $, el, get, call, say, openFile, refreshProject, saveAll, wordDiff, askAgent, forget, openAny, restore, insert, afterDiskChange,
+  openPath: () => open, files: () => project.files, docText: () => view.state.doc.toString(), showPane: () => showAgent(true),
+  mark: (ranges) => view.dispatch({ effects: setMarks.of(ranges) }),
+  selection: () => view.state.selection.main,
+  lineAt: (pos) => view.state.doc.lineAt(pos),
+  select: (from, to) => { view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) }); view.focus(); }, text: (path) => stateOf(path).sliceDoc(),
+  posAt: (x, y) => view.posAtCoords({ x, y }) ?? undefined, mainChanged: () => $('main').onchange(),
+});
 
 (async () => {
   const p = await get('project');

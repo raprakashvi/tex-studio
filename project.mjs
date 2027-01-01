@@ -33,7 +33,7 @@ export function parseBib(text) {
       }
     }
     const names = plain(f.author ?? f.editor ?? '').split(/\s+and\s+/).filter(Boolean).map((n) => (n.includes(',') ? n.split(',')[0] : n.split(' ').at(-1)).trim());
-    out.push({ key: m[2], title: plain(f.title ?? ''), names: names.join(' '), author: names.length > 2 ? `${names[0]} et al.` : names.join(' and '), year: plain(f.year ?? f.date ?? '').slice(0, 4), venue: plain(f.journal ?? f.journaltitle ?? f.booktitle ?? '') });
+    out.push({ key: m[2], title: plain(f.title ?? ''), names: names.join(' '), author: names.length > 2 ? `${names[0]} et al.` : names.join(' and '), year: plain(f.year ?? f.date ?? '').slice(0, 4), venue: plain(f.journal ?? f.journaltitle ?? f.booktitle ?? ''), doi: (f.doi ?? '').replace(/\\/g, '').trim().toLowerCase() });
   }
   return out;
 }
@@ -82,5 +82,7 @@ export function index(root, main, files) {
     cites: [...cites.values()],
     labels: texs.flatMap((f) => cached(path.join(root, f), 'lab', (t) => parseLabels(t, f))),
     commands: [...commands],
+    files: texs,
+    bibs: [...bibs],
   };
 }

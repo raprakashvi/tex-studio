@@ -14,8 +14,8 @@ const RULES = `You are helping edit a LaTeX project from inside an editor app. T
 
 export const COMMANDS = {
   // No shell for Claude: it can only read, search and edit files.
-  claude: (session) => ['-p', '--append-system-prompt', RULES, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits',
-    '--tools', 'Read,Edit,Write,Glob,Grep,WebSearch', '--strict-mcp-config', ...(session ? ['--resume', session] : [])],
+  claude: (session, dir) => ['-p', '--append-system-prompt', RULES, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits',
+    '--tools', 'Read,Edit,Write,Glob,Grep,WebSearch', '--strict-mcp-config', ...(dir ? ['--add-dir', dir] : []), ...(session ? ['--resume', session] : [])],
   // Approval behaviour comes from the user's own Codex settings.
   codex: (session) => ['exec', '--json', '--skip-git-repo-check', '-s', 'workspace-write', ...(session ? ['resume', session] : []), '-'],
 };
@@ -47,7 +47,7 @@ export function readEvent(agent, e, root) {
   return [];
 }
 
-export function createAgent({ root, cache, tree, write, resolve }) {
+export function createAgent({ root, cache, tree, write, resolve, history }) {
   const STORE = path.join(cache, 'agent.json');
   let state = { sessions: {}, turns: [] };
   try { state = JSON.parse(fs.readFileSync(STORE, 'utf8')); } catch {}
@@ -95,13 +95,17 @@ export function createAgent({ root, cache, tree, write, resolve }) {
     if (context?.main) about.push(`Main file being compiled: ${context.main}`);
     if (context?.path) about.push(`File open in the editor: ${context.path} (cursor on line ${context.line})`);
     if (context?.selection) about.push(`Selected text, lines ${context.from} to ${context.to}:\n<selection>\n${context.selection}\n</selection>`);
+    if (context?.problems?.length) about.push(`Problems from the last compile:\n${context.problems.map((p) => `- ${p.level}: ${p.message}${p.file ? ` (${p.file}${p.line ? `, line ${p.line}` : ''})` : ''}`).join('\n')}`);
+    if (context?.log) about.push(`Full LaTeX log of that compile: ${context.log}`);
+    if (context?.pageImage) about.push(`The user is looking at page ${context.page} of ${context.pages} in the PDF. A picture of that page: ${context.pageImage}`);
+    if (context?.pdf) about.push(`The last compiled PDF${context.pages ? `, ${context.pages} pages` : ''}: ${context.pdf}`);
     // Claude only recognises a command when it is the whole message.
     const command = agent === 'claude' && /^\/[\w:-]+(\s|$)/.test(text.trim());
     const prompt = command ? text.trim() : [session || agent === 'claude' ? '' : RULES, about.join('\n'), `Request:\n${text}`].filter(Boolean).join('\n\n');
 
     const env = { ...process.env };
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID']) delete env[k];
-    const p = child = spawn(agent, COMMANDS[agent](session), { cwd: root, detached: true, env });
+    const p = child = spawn(agent, COMMANDS[agent](session, context?.dir), { cwd: root, detached: true, env });
     let buf = '', err = '', finished = false;
     const add = (o) => {
       if (o.session) state.sessions[agent] = o.session;
@@ -129,6 +133,8 @@ export function createAgent({ root, cache, tree, write, resolve }) {
         turn.error ??= message ?? (err.trim() || `${agent} stopped unexpectedly`);
         if (session && !turn.items.length) delete state.sessions[agent]; // a lost session must not block the next message
       }
+      // Keep what the agent replaced, so it can be found in the history later.
+      for (const f of turn.files) if (f.before !== null) history?.record(f.path, f.before, 'agent');
       before = null; child = null; persist();
     };
     const timer = setTimeout(stop, 30 * 60e3);

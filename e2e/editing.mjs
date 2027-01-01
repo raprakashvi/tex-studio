@@ -16,9 +16,11 @@ const srv = spawn(process.execPath, [path.join(HERE, '..', 'server.mjs'), C, '--
 let out = '';
 srv.stdout.on('data', (d) => { out += d; });
 srv.stderr.on('data', (d) => console.log('SERVER', String(d)));
+// Undo and comment follow the system's own modifier.
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 while (!out.includes('token=')) await sleep(50);
-const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: true });
+const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome'), args: ['--no-sandbox'], headless: true });
 let failed = 0;
 const ok = (n, v, x = '') => { if (!v) failed++; console.log(v ? 'PASS' : 'FAIL', n, v ? '' : JSON.stringify(x)); };
 try {
@@ -53,11 +55,11 @@ try {
   ok('bold again removes it', (await lines())[2] === 'word here', await lines());
   await chord('Control', 'i');
   ok('italic', (await lines())[2] === '\\textit{word} here', await lines());
-  await chord('Control', 'z');
+  await chord(MOD, 'z');
   ok('undo', (await lines())[2] === 'word here', await lines());
-  await chord('Control', '/');
+  await chord(MOD, '/');
   ok('comment', (await lines())[2] === '% word here', await lines());
-  await chord('Control', '/');
+  await chord(MOD, '/');
   await put(3, 9, 9); await sleep(100);
   await chord('Control', 'b');
   await p.keyboard.type('new');

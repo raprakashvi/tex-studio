@@ -16,7 +16,7 @@ srv.stderr.on('data', (d) => console.log('SERVER', String(d)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 while (!out.includes('token=')) await sleep(50);
 const link = out.match(/http\S+/)[0];
-const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: true });
+const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome'), args: ['--no-sandbox'], headless: true });
 let failed = 0;
 const ok = (n, v, x = '') => { if (!v) failed++; console.log(v ? 'PASS' : 'FAIL', n, x); };
 try {

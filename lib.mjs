@@ -12,7 +12,7 @@ export function safePath(root, rel) {
   if (typeof rel !== 'string' || !rel || rel.includes('\0')) throw new Error('Bad path');
   const full = path.resolve(root, rel);
   if (!inside(root, full) || full === root) throw new Error('Path is outside the project');
-  if (path.relative(root, full).split(path.sep).includes('.git')) throw new Error('.git is off limits');
+  if (path.relative(root, full).split(path.sep).some((p) => p.toLowerCase() === '.git')) throw new Error('.git is off limits');
   // Follow symlinks on the deepest part that exists.
   let probe = full;
   while (!fs.existsSync(probe)) probe = path.dirname(probe);

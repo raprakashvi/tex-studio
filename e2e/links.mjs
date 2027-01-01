@@ -14,7 +14,7 @@ let out = '';
 srv.stdout.on('data', (d) => { out += d; });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 while (!out.includes('token=')) await sleep(50);
-const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: true });
+const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome'), args: ['--no-sandbox'], headless: true });
 try {
   const p = await b.newPage();
   await p.setViewport({ width: 1500, height: 860, deviceScaleFactor: 2 });
