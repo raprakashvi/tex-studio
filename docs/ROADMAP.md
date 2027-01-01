@@ -29,10 +29,14 @@ Built: comments on selected text, replies, resolve, Ask agent, shared through Sy
 - Both send your reference list to an outside service, so they should be opt-in.
 
 ## Plots and tables
-- **Table from CSV (S).** Paste cells or pick a file, get a `booktabs` table.
-- **Plot from CSV (M).** Choose columns and a chart type, preview it, insert `pgfplots` code that reads the same CSV.
-- **One-figure preview (M).** Compile only the TikZ picture under the cursor, for quick tweaking.
+Built: line, scatter and bar charts from CSV with error bars and preview. Still open:
+- Box plots, histograms and side-by-side panels.
+- **Table from CSV (S).** A `booktabs` table from a file.
+- **One-figure preview (M)** for hand-written TikZ.
 - **Regenerate figures (M).** Remember which script made a figure, flag it when the data is newer, and run it on request. This runs code from the project, so it must always ask first.
+
+## Use from other devices
+- **Over Tailscale (M).** Opt-in, reachable only from your own devices, with a one-pane layout for phones.
 
 ## Smaller things
 - Replace across files.
@@ -42,6 +46,6 @@ Built: comments on selected text, replies, resolve, Ask agent, shared through Sy
 - A test run on GitHub Actions for Linux and macOS.
 
 ## Suggested order
-1. Incoming changes and the conflict resolver
-2. Table and plot from CSV
-3. Reviewer response, which builds on comments and the Changes PDF
+1. Use from other devices
+2. Reviewer response, which builds on comments and the Changes PDF
+3. Incoming changes, once co-authors join

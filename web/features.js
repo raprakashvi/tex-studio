@@ -1,5 +1,6 @@
 // Search, file management, history, paper search and the Tools menu. `app` is what app.js shares.
 import { comments } from './comments.js';
+import { plots } from './plots.js';
 export function features(app) {
   const { $, el, get, call, say } = app;
   const post = (url, body) => call('POST', `/api/${url}`, body);
@@ -12,11 +13,13 @@ export function features(app) {
   // ---------- Dialog ----------
   const panel = $('panel');
   function show(title, ...body) {
+    panel.classList.remove('wide');
     $('panel-title').textContent = title;
     $('panel-body').replaceChildren(...body);
     if (!panel.open) panel.showModal();
   }
   const close = () => panel.close();
+  panel.addEventListener('close', () => { if (!panel.open) $('panel-body').replaceChildren(); });
   const note = (text, className = 'dim') => el('p', { className, textContent: text });
   /** Run a button's job, showing progress in the button and any error under it. */
   function action(label, job, busy = 'Working…') {
@@ -348,7 +351,7 @@ export function features(app) {
       }, 'Building…'), out);
   }
 
-  const TOOLS = { papers, words, references, cite: addCitation, changes, submission, deleted };
+  const TOOLS = { plot: plots(app, { show, note, action }), papers, words, references, cite: addCitation, changes, submission, deleted };
   for (const b of document.querySelectorAll('[data-tool]')) {
     b.onclick = async () => {
       $('tools').open = false;

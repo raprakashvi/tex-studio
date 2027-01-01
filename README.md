@@ -52,6 +52,7 @@ The agent and GitHub are optional.
 | | |
 |---|---|
 | **Find papers** (Alt/Option+P) | Search by title, author or topic, tick the ones you want, then copy their BibTeX or add it to your `.bib`. |
+| **Plot builder** | Line, scatter and bar charts from a CSV file or pasted data, with a preview. It writes `pgfplots` code to `figures/`, and you can reopen a plot to change it. |
 | **Word count** | Per section, counted by `texcount`. |
 | **Check references** | Missing, unused, repeated and incomplete entries. The agent can check each one against the web. |
 | **Add citation by DOI** | Paste a DOI or arXiv ID to get its BibTeX entry. |
@@ -141,7 +142,7 @@ No. TeXnook is an independent project and shares no code with Overleaf.
 
 ## For developers
 
-`server.mjs` is the server, `web/` the page, `agent.mjs` runs the agents, `paper.mjs` does the Tools menu, `files.mjs` handles files and history, `comments.mjs` and `papers.mjs` do comments and paper search, and `review.mjs` handles accept and reject.
+`server.mjs` is the server, `web/` the page, `agent.mjs` runs the agents, `paper.mjs` does the Tools menu, `files.mjs` handles files and history, `comments.mjs`, `papers.mjs` and `plots.mjs` do comments, paper search and plots, and `review.mjs` handles accept and reject.
 
 ```bash
 npm install && npm run build

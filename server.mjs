@@ -16,6 +16,7 @@ import { createAgent } from './agent.mjs';
 import * as paper from './paper.mjs';
 import { createFiles, createHistory, search } from './files.mjs';
 import { createComments, COMMENTS } from './comments.mjs';
+import { createPlots } from './plots.mjs';
 import { searchPapers, bibFor, sameTitle } from './papers.mjs';
 import { safePath, parseLog, parseSynctex, TEXT_EXT, IMAGE_EXT } from './lib.mjs';
 
@@ -168,6 +169,7 @@ const agent = createAgent({ root: ROOT, cache: CACHE, tree, write, resolve, hist
 // Comments are signed with the name git uses for commits here.
 const comments = createComments(ROOT, async () => (await run('git', ['config', 'user.name'], { cwd: ROOT }).then((r) => r.stdout.trim(), () => '')) || os.userInfo().username);
 const citedIn = async (main) => index(ROOT, mainFile(main), await tree()).cites;
+const plots = createPlots({ root: ROOT, cache: CACHE, write, history });
 const idle = () => { if (agent.view().running) throw new HttpError(409, 'Wait for the agent to finish'); };
 const mainFile = (main) => { if (!resolve(main).endsWith('.tex') || !fs.existsSync(resolve(main))) throw new HttpError(400, 'Not a .tex file'); return main; };
 const redlineDir = (main) => path.join(buildDir(main), 'redline');
@@ -265,6 +267,10 @@ const api = {
     return { ...r, results: r.results.map((p) => ({ ...p, key: have.find((c) => (p.doi && c.doi === p.doi.toLowerCase()) || sameTitle(c.title) === sameTitle(p.title))?.key })) };
   },
   'POST /api/papers/bib': async (_, b) => bibFor(b.papers, (await citedIn(b.main)).map((c) => c.key)),
+  'GET /api/plot/list': async (q) => ({ plots: await plots.list(mainFile(q.get('main')), await tree()) }),
+  'POST /api/plot/columns': (_, b) => { mainFile(b.main); return plots.columns(b); },
+  'POST /api/plot/preview': (_, b) => { mainFile(b.main); return turn(() => plots.preview(b)); },
+  'POST /api/plot/save': (_, b) => { idle(); mainFile(b.main); return turn(() => plots.save(b)); },
   'GET /api/commits': async () => ({ commits: await paper.commits(ROOT) }),
   'POST /api/redline': (_, b) => turn(() => paper.redline(ROOT, mainFile(b.main), b.sha, redlineDir(b.main))),
   'POST /api/bundle': (_, b) => turn(async () => {
@@ -321,6 +327,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/pdf') return await sendFile(req, res, snapshot(url.searchParams.get('main') ?? '', url.searchParams.get('id')), { 'cache-control': 'private, max-age=86400' });
     if (url.pathname === '/api/redline.pdf') return await sendFile(req, res, path.join(redlineDir(mainFile(url.searchParams.get('main'))), 'out', 'changes.pdf'));
     if (url.pathname === '/api/bundle.zip') return await sendFile(req, res, path.join(bundleDir(mainFile(url.searchParams.get('main'))), 'submission.zip'), { 'content-disposition': 'attachment; filename="submission.zip"' });
+    if (url.pathname === '/api/plot.pdf') return await sendFile(req, res, plots.pdf(), { 'cache-control': 'no-store' });
     if (url.pathname === '/api/raw') {
       const f = resolve(url.searchParams.get('path'));
       if (!IMAGE_EXT.has(path.extname(f).toLowerCase())) throw new HttpError(400, 'Not an image');

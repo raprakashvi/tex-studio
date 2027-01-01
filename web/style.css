@@ -212,3 +212,13 @@ button:disabled { opacity: .55; cursor: default; }
 .paper a { font-size: 12px; }
 .paper-actions { display: flex; gap: 8px; align-items: center; }
 #panel .paper-actions select { margin: 0; width: auto; }
+#panel.wide { width: min(1040px, 96vw); }
+.plot { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.plot-form { flex: 1 1 340px; min-width: 0; }
+.plot-side { flex: 1 1 420px; min-width: 0; position: sticky; top: 0; }
+.plot-canvas { display: block; width: 100%; max-height: 52vh; object-fit: contain; border: 1px solid var(--line); border-radius: 6px; background: #fff; margin-bottom: 8px; }
+#panel .plot textarea { width: 100%; font: 12px ui-monospace, Menlo, monospace; margin-bottom: 8px; }
+#panel .plot .check { margin: 4px 0; }
+.y { display: flex; gap: 6px; align-items: center; }
+.y > .check { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#panel .y input:not([type]), #panel .y select { width: 130px; margin: 3px 0; }

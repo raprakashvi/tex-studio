@@ -2,7 +2,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-export const TEXT_EXT = new Set(['.tex', '.bib', '.cls', '.sty', '.bst', '.md', '.txt', '.tikz', '.bbx', '.cbx', '.def', '.cfg', '.py', '.csv', '.json', '.yml', '.yaml']);
+export const TEXT_EXT = new Set(['.tex', '.bib', '.cls', '.sty', '.bst', '.md', '.txt', '.tikz', '.bbx', '.cbx', '.def', '.cfg', '.py', '.csv', '.tsv', '.dat', '.json', '.yml', '.yaml']);
 export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.pdf', '.eps', '.svg']);
 
 const inside = (root, p) => p === root || p.startsWith(root + path.sep);

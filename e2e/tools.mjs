@@ -188,6 +188,37 @@ try {
   await press('Add 2 to .bib', '#panel');
   ok('and adds them to the .bib', await until(async () => read('r.bib').includes('@misc{d2021,') && read('r.bib').includes('knuth1984'), 10000), read('r.bib'));
   await closePanel();
+  // Plot builder
+  put('runs.csv', 'epoch,ours,base,err\n1,0.52,0.41,0.03\n2,0.68,0.55,0.02\n3,0.79,0.61,0.02\n4,0.85,0.66,0.01\n');
+  await p.evaluate(() => dispatchEvent(new Event('focus')));
+  await until(async () => (await text('#files')).includes('runs.csv'), 5000);
+  await p.evaluate(() => [...document.querySelectorAll('#files a')].find((a) => a.title === 'm.tex').click());
+  await until(() => p.$eval('#tabs .on', (e) => e.title === 'm.tex'), 5000);
+  put('m.tex', read('m.tex').replace('\\oopsy\n', ''));
+  await sleep(2500);
+  await p.evaluate(() => { const l = [...document.querySelectorAll('.cm-line')].find((x) => x.textContent.startsWith('\\input{sec/a}')), r = document.createRange(); r.selectNodeContents(l); r.collapse(false); document.querySelector('.cm-content').focus(); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await tool('plot'); await panel('Columns to plot');
+  const named = async (label, value) => p.evaluate((l, v) => { const i = [...document.querySelectorAll('.plot-form label')].find((x) => x.firstChild.textContent === l).querySelector('input'); i.value = v; i.dispatchEvent(new Event('input')); }, label, value);
+  await named('Name', 'runs'); await named('X label', 'Epoch'); await named('Y label', 'Accuracy'); await named('Caption', 'Accuracy by epoch.');
+  await p.evaluate(() => {
+    const rows = [...document.querySelectorAll('.y')];
+    rows[1].querySelector('input[type=checkbox]').click();
+    rows[0].querySelector('select').value = '3';
+    for (const [i, n] of ['Ours', 'Baseline'].entries()) { const f = rows[i].querySelector('input:not([type])'); f.value = n; f.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
+  ok('previews the plot', await until(async () => (await text('.plot-side [role=status]')) === 'Preview' && (await p.$eval('.plot-canvas', (c) => c.width > 300)), 90000), await text('.plot-side'));
+  await sleep(2500);
+  await p.screenshot({ path: path.join(S, 'plot.png') });
+  await press('Save figure', '#panel');
+  ok('saves the figure', await until(async () => fs.existsSync(path.join(C, 'figures', 'runs.tex')), 30000));
+  ok('inserts it and loads pgfplots', await until(async () => read('m.tex').includes('\\input{figures/runs.tex}') && read('m.tex').includes('\\usepackage{pgfplots}'), 10000), read('m.tex'));
+  await sleep(1000);
+  ok('and the paper compiles', await until(async () => (await text('#save-state')).startsWith('Compiled in'), 60000), await text('#save-state'));
+  await p.screenshot({ path: path.join(S, 'paper-with-plot.png') });
+  await tool('plot'); await panel('Columns to plot');
+  await p.select('.plot-form label select', '0');
+  ok('opens a saved plot with its settings', await until(async () => p.$eval('.plot', () => [...document.querySelectorAll('.y input[type=checkbox]:checked')].length === 2), 10000));
+  await closePanel();
   await p.screenshot({ path: path.join(S, 'tools.png') });
 } catch (e) { failed++; console.log('THREW', e); } finally { await b.close(); srv.kill(); }
 process.exitCode = failed ? 1 : 0;

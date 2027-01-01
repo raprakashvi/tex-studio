@@ -795,7 +795,18 @@ function insert(text, at = view.state.selection.main.head) {
   view.dispatch({ changes: { from, insert: `${line.text.trim() ? '\n' : ''}${text}` }, scrollIntoView: true, userEvent: 'input' });
   view.focus();
 }
+/** Draw the first page of a PDF into a canvas. */
+async function drawPdf(url, canvas) {
+  const task = pdfjs.getDocument({ url, cMapUrl: '/cmaps/', cMapPacked: true, standardFontDataUrl: '/standard_fonts/' });
+  const page = await (await task.promise).getPage(1);
+  const natural = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(3, 900 / natural.width) });
+  Object.assign(canvas, { width: viewport.width, height: viewport.height });
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  task.destroy();
+}
 extra = features({
+  drawPdf, checkDisk, compile,
   $, el, get, call, say, openFile, refreshProject, saveAll, wordDiff, askAgent, forget, openAny, restore, insert, afterDiskChange,
   openPath: () => open, files: () => project.files, docText: () => view.state.doc.toString(), showPane: () => showAgent(true),
   mark: (ranges) => view.dispatch({ effects: setMarks.of(ranges) }),
