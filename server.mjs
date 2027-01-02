@@ -18,6 +18,7 @@ import { createFiles, createHistory, search } from './files.mjs';
 import { createComments, COMMENTS } from './comments.mjs';
 import { createPlots } from './plots.mjs';
 import { searchPapers, bibFor, sameTitle } from './papers.mjs';
+import { verify, setFields, removeEntry, usedIn } from './refs.mjs';
 import { safePath, parseLog, parseSynctex, TEXT_EXT, IMAGE_EXT } from './lib.mjs';
 
 const run = promisify(execFile);
@@ -170,6 +171,20 @@ const agent = createAgent({ root: ROOT, cache: CACHE, tree, write, resolve, hist
 const comments = createComments(ROOT, async () => (await run('git', ['config', 'user.name'], { cwd: ROOT }).then((r) => r.stdout.trim(), () => '')) || os.userInfo().username);
 const citedIn = async (main) => index(ROOT, mainFile(main), await tree()).cites;
 const plots = createPlots({ root: ROOT, cache: CACHE, write, history });
+const bibFile = (rel) => {
+  const file = resolve(rel);
+  if (!file.endsWith('.bib') || !fs.existsSync(file)) throw new HttpError(400, 'Not a .bib file');
+  return file;
+};
+/** Change one .bib file, keeping what it was in the history. */
+async function editBib(rel, change) {
+  idle();
+  const file = bibFile(rel), cur = await fsp.readFile(file, 'utf8'), next = change(cur);
+  if (next === null) throw new HttpError(409, 'That entry could not be read safely, so the file was left alone');
+  history.record(path.relative(ROOT, file), cur, 'restore');
+  await write(file, next);
+  return { ok: true };
+}
 const idle = () => { if (agent.view().running) throw new HttpError(409, 'Wait for the agent to finish'); };
 const mainFile = (main) => { if (!resolve(main).endsWith('.tex') || !fs.existsSync(resolve(main))) throw new HttpError(400, 'Not a .tex file'); return main; };
 const redlineDir = (main) => path.join(buildDir(main), 'redline');
@@ -247,7 +262,14 @@ const api = {
   'GET /api/history/version': async (q) => { resolve(q.get('path')); return { content: history.get(q.get('path'), q.get('id')) }; },
   'GET /api/words': async (q) => paper.wordCount(ROOT, mainFile(q.get('main'))),
   'GET /api/refs': async (q) => paper.checkRefs(ROOT, mainFile(q.get('main')), await tree()),
-  'POST /api/refs/lookup': async (_, b) => paper.fetchBib(b.id, new Set(index(ROOT, mainFile(b.main), await tree()).cites.map((c) => c.key))),
+  'POST /api/refs/verify': async (_, b) => verify(await fsp.readFile(bibFile(b.file), 'utf8'), String(b.key)),
+  'POST /api/refs/fix': (_, b) => editBib(b.file, (text) => setFields(text, String(b.key), b.changes ?? {})),
+  'POST /api/refs/remove': async (_, b) => {
+    const sources = (await tree()).filter((f) => /\.(tex|tikz|bib|sty|cls)$/i.test(f.path));
+    const used = usedIn(await Promise.all(sources.map(async (f) => ({ path: f.path, text: await fsp.readFile(path.join(ROOT, f.path), 'utf8').catch(() => '') }))), String(b.key));
+    if (used) throw new HttpError(409, `${b.key} is still used in ${used}, so it was kept`);
+    return editBib(b.file, (text) => removeEntry(text, String(b.key)));
+  },
   'POST /api/refs/add': async (_, b) => {
     idle();
     const file = resolve(b.file);

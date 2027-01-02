@@ -12,6 +12,19 @@
   <div class="head-side">
     <button id="toggle-side" class="quiet" title="Show or hide files">☰</button>
     <span id="brand">TeXnook</span>
+    <details id="tools"><summary>Tools ▾</summary><div class="menu">
+      <h3>Write</h3>
+      <button type="button" data-tool="plot"><b>Plot builder</b><small>Charts from a CSV or pasted data</small></button>
+      <button type="button" data-tool="words"><b>Word count</b><small>Per section</small></button>
+      <h3>References</h3>
+      <button type="button" data-tool="papers"><b>Find papers</b><small>Search or paste a DOI, copy BibTeX</small></button>
+      <button type="button" data-tool="references"><b>Check references</b><small>Find and fix wrong entries</small></button>
+      <h3>Share</h3>
+      <button type="button" data-tool="changes"><b>Changes PDF</b><small>What changed since a commit</small></button>
+      <button type="button" data-tool="submission"><b>Submission zip</b><small>Ready for arXiv</small></button>
+      <h3>Recover</h3>
+      <button type="button" data-tool="deleted"><b>Deleted files</b><small>Put a file back</small></button>
+    </div></details>
     <span id="save-state" role="status"></span>
   </div>
   <strong id="project"></strong>
@@ -19,16 +32,6 @@
     <label>Main file <select id="main"></select></label>
     <label class="check"><input type="checkbox" id="auto"> Auto compile</label>
     <label class="check" id="draft-box" title="Uses small copies of the figures, so the PDF loads faster. Your figures are not changed."><input type="checkbox" id="draft"> Draft figures</label>
-    <details id="tools"><summary>Tools ▾</summary><div class="menu">
-      <button type="button" data-tool="papers">Find papers</button>
-      <button type="button" data-tool="plot">Plot builder</button>
-      <button type="button" data-tool="words">Word count</button>
-      <button type="button" data-tool="references">Check references</button>
-      <button type="button" data-tool="cite">Add citation by DOI</button>
-      <button type="button" data-tool="changes">Changes PDF</button>
-      <button type="button" data-tool="submission">Submission zip</button>
-      <button type="button" data-tool="deleted">Deleted files</button>
-    </div></details>
     <button id="sync" title="Commit, pull and push with GitHub">Sync</button>
     <button id="compile" class="primary" data-key="S">Compile</button>
     <button id="help" class="quiet" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
@@ -37,6 +40,8 @@
 </header>
 <main id="panes">
   <aside id="side">
+    <div class="bar switch" role="tablist"><button id="tab-files" role="tab" aria-selected="true">Files</button><button id="tab-comments" role="tab" aria-selected="false">Comments</button></div>
+    <div id="side-files">
     <input id="search" type="search" placeholder="Search all files" aria-label="Search all files" autocomplete="off">
     <div class="side-head" id="files-head"><h2>Files</h2><span><button id="upload" class="quiet" title="Add figures or files (or drag them here)" aria-label="Add files">↑</button><button id="new-file" class="quiet" title="New file" aria-label="New file">+</button></span></div>
     <input id="upload-input" type="file" multiple hidden>
@@ -44,10 +49,15 @@
     <nav id="results" hidden></nav>
     <div class="side-head" id="outline-head"><h2>Outline</h2></div>
     <nav id="outline"></nav>
+    </div>
+    <div id="side-comments">
+      <div id="comment-list"></div>
+      <form id="comment-form"><div id="comment-on"></div><textarea id="comment-text" rows="3" placeholder="Add a comment" aria-label="New comment"></textarea><div class="ask-row"><span></span><button class="primary">Comment</button></div></form>
+    </div>
   </aside>
   <div class="divider" data-for="side"></div>
   <section id="edit-pane">
-    <div class="bar tabbar"><div id="tabs" role="tablist"></div><button id="add-comment" class="quiet" title="Comment on the selected text">Comment</button><button id="history" class="quiet" title="Earlier versions of this file">History</button><button id="font-down" class="quiet" aria-label="Smaller editor text">A−</button><button id="font-up" class="quiet" aria-label="Larger editor text">A+</button><button id="to-pdf" class="quiet" data-key="J">Show in PDF →</button></div>
+    <div class="bar tabbar"><div id="tabs" role="tablist"></div><button id="history" class="quiet" title="Earlier versions of this file">History</button><button id="font-down" class="quiet" aria-label="Smaller editor text">A−</button><button id="font-up" class="quiet" aria-label="Larger editor text">A+</button><button id="to-pdf" class="quiet" data-key="J">Show in PDF →</button></div>
     <div id="banner" hidden></div>
     <div id="editor"></div>
   </section>
@@ -69,10 +79,7 @@
   </section>
   <div class="divider" data-for="agent-pane" data-side="right"></div>
   <section id="agent-pane">
-    <div class="bar switch" role="tablist"><button id="tab-agent" role="tab" aria-selected="true">Agent</button><button id="tab-comments" role="tab" aria-selected="false">Comments</button></div>
-    <div id="comment-list"></div>
-    <form id="comment-form"><textarea id="comment-text" rows="3" placeholder="Comment on the selected text, or the current line" aria-label="New comment"></textarea><div class="ask-row"><span></span><button class="primary">Comment</button></div></form>
-    <div class="bar agent-bar">
+    <div class="bar">
       <select id="agent-name" aria-label="Agent"><option value="claude">Claude</option><option value="codex">Codex</option></select>
       <span class="grow"></span>
       <button id="agent-terminal" class="quiet" title="Copy a command that continues this chat in a terminal">Terminal</button>

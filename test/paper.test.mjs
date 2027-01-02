@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectEngine, stripComments, parseTexcount, fetchBib, latexmk, texEnv, bundle } from '../paper.mjs';
+import { detectEngine, stripComments, parseTexcount, fetchBib, latexmk, texEnv, bundle, wordCount } from '../paper.mjs';
 import { createHistory, createFiles } from '../files.mjs';
 import { safePath } from '../lib.mjs';
 
@@ -70,4 +70,13 @@ test('a bundle is only called good if its citations still resolve', async () => 
   assert.equal((await bundle(root, 'm.tex', build, path.join(top, 'good'))).builds, true);
   fs.writeFileSync(path.join(build, 'm.bbl'), '\\begin{thebibliography}{1}\\end{thebibliography}\n');
   assert.equal((await bundle(root, 'm.tex', build, path.join(top, 'bad'))).builds, false);
+});
+
+test('each heading counts everything under it, across \\input files', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tn-words-')));
+  fs.writeFileSync(path.join(root, 'm.tex'), '\\documentclass{article}\n\\begin{document}\n\\section*{Results}\\label{r}\n\\input{b}\n\\section{End}\\label{e}\nlast.\n\\end{document}\n');
+  fs.writeFileSync(path.join(root, 'b.tex'), '\\subsection{One} \\label{one}\nd e f g\n\\subsection{Two}\nh i\n');
+  const r = await wordCount(root, 'm.tex');
+  assert.deepEqual(r.sections.map((s) => [s.title, s.text]), [['Results', 6], ['One', 4], ['Two', 2], ['End', 1]]);
+  assert.equal(r.total.text, 7);
 });

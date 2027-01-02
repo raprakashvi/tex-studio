@@ -49,20 +49,21 @@ The agent and GitHub are optional.
 
 ## Tools
 
+The **Tools** menu is at the top left. Selecting text, in the source or the PDF, shows what you can do with it.
+
 | | |
 |---|---|
-| **Find papers** (Alt/Option+P) | Search by title, author or topic, tick the ones you want, then copy their BibTeX or add it to your `.bib`. |
+| **Find papers** (Alt/Option+P) | Search by title, author or topic, or paste a DOI or arXiv ID. Tick the ones you want, then copy their BibTeX or add it to your `.bib`. |
 | **Plot builder** | Line, scatter and bar charts from a CSV file or pasted data, with a preview. It writes `pgfplots` code to `figures/`, and you can reopen a plot to change it. |
 | **Word count** | Per section, counted by `texcount`. |
-| **Check references** | Missing, unused, repeated and incomplete entries. The agent can check each one against the web. |
-| **Add citation by DOI** | Paste a DOI or arXiv ID to get its BibTeX entry. |
+| **Check references** | Compares each entry with the published record and corrects years, DOIs and pages in one click. Flags papers it cannot find, and missing or unused entries. |
 | **Changes PDF** | Marks what changed since a commit, using `latexdiff`. |
 | **Submission zip** | Only the files your paper uses, comments removed, `.bbl` included, then checked by compiling it alone. |
 | **Deleted files** | Put back anything you deleted in TeXnook. |
 
 ## Comments
 
-Select text and press **Comment** (Alt/Option+M). Reply, resolve, or click **Ask agent** to have it addressed. Comments are small files in `.texnook/comments`, so **Sync** shares them with co-authors. They are signed with your git name.
+Select text and press **Comment** in the pop-up (or Alt/Option+M). Comments sit in the left bar. Reply, resolve, or click **Ask agent** to have it addressed. Comments are small files in `.texnook/comments`, so **Sync** shares them with co-authors. They are signed with your git name.
 
 ## Autocomplete
 
@@ -111,7 +112,7 @@ If you already run an agent in a terminal, keep doing that. Its edits appear on 
 ## FAQ
 
 **Does my paper leave my computer?**
-Only if you message an agent, click Sync, search for papers (your search words go to OpenAlex and Crossref) or look up a DOI (which asks doi.org). Claude Code and Codex send what they read to Anthropic or OpenAI, as they do in your terminal. Sync pushes to your GitHub repository. The app has no tracking, and its page is blocked from contacting any other site.
+Only if you message an agent, click Sync, search for papers (your search words go to OpenAlex and Crossref) or check your references (which sends their titles and DOIs to the same services and doi.org). Claude Code and Codex send what they read to Anthropic or OpenAI, as they do in your terminal. Sync pushes to your GitHub repository. The app has no tracking, and its page is blocked from contacting any other site.
 
 **What can an agent do to my files?**
 It works only when you send a message, and you can stop it with **Esc**. Claude can read, search and edit files and search the web, but it can't run commands. Codex can run commands, following your own Codex approval settings.
@@ -142,7 +143,7 @@ No. TeXnook is an independent project and shares no code with Overleaf.
 
 ## For developers
 
-`server.mjs` is the server, `web/` the page, `agent.mjs` runs the agents, `paper.mjs` does the Tools menu, `files.mjs` handles files and history, `comments.mjs`, `papers.mjs` and `plots.mjs` do comments, paper search and plots, and `review.mjs` handles accept and reject.
+`server.mjs` is the server, `web/` the page, `agent.mjs` runs the agents, `paper.mjs` does the Tools menu, `files.mjs` handles files and history, `comments.mjs`, `papers.mjs`, `plots.mjs` and `refs.mjs` do comments, paper search, plots and reference checks, and `review.mjs` handles accept and reject.
 
 ```bash
 npm install && npm run build

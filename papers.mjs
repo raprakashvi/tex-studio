@@ -1,10 +1,23 @@
 // Paper search across OpenAlex and Crossref. BibTeX comes from doi.org.
 import { fetchBib } from './paper.mjs';
+import { parseBib } from './project.mjs';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const tidy = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const bare = (doi) => String(doi ?? '').replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
-export const sameTitle = (s) => tidy(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const LETTERS = { 'ø': 'o', 'ł': 'l', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'đ': 'd', 'ı': 'i' };
+/** A title reduced to plain letters, so that LaTeX and Unicode spellings of it compare equal. */
+export const sameTitle = (s) => tidy(s)
+  .replace(/\\((?:La|Bib)?TeX)(?![a-zA-Z])/g, '$1')
+  .replace(/\\(ss|ae|AE|oe|OE|aa|AA|o|O|l|L|i|j)(?![a-zA-Z])\s*/g, '$1')
+  .replace(/\\(?:["'`^~=.]|[cvuHrkdbt](?![a-zA-Z]))\s*/g, '')
+  .replace(/\\[a-zA-Z]+\s*/g, '')
+  .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[øłßæœđı]/g, (c) => LETTERS[c]).replace(/[^\p{L}\p{N}]/gu, '');
+/** Equal, or one of them leaves out the subtitle. */
+export function titlesMatch(a, b) {
+  const x = sameTitle(a), y = sameTitle(b), main = (s) => sameTitle(String(s).split(/:\s/)[0]);
+  return x === y || (x.length >= 12 && main(b) === x) || (y.length >= 12 && main(a) === y);
+}
 
 const SOURCES = [
   {
@@ -46,6 +59,11 @@ export function merge(lists, limit = 20) {
 export async function searchPapers(query, get = fetch, env = process.env) {
   const q = String(query ?? '').trim().slice(0, 300);
   if (q.length < 3) throw fail(400, 'Type a few words from the title, or an author and a topic');
+  // A DOI or arXiv ID names one paper, so ask doi.org for exactly that.
+  if (/^(https?:\/\/\S*(doi\.org|arxiv\.org)\/\S+|(doi:\s*)?10\.\d{4,9}\/\S+|(arxiv:\s*)?\d{4}\.\d{4,5}(v\d+)?)$/i.test(q)) {
+    const r = await fetchBib(q, new Set(), get), e = parseBib(r.bib)[0];
+    return { source: 'doi.org', results: [{ title: e.title, authors: e.surnames, year: e.year, venue: e.venue, doi: e.doi || q.match(/10\.\d{4,9}\/\S+/)?.[0] || `10.48550/arXiv.${q.match(/\d{4}\.\d{4,5}/)?.[0]}`, cited: null }] };
+  }
   const answers = await Promise.all(SOURCES.map(async (s) => {
     try {
       const r = await get(s.url(q, env), { headers: { 'user-agent': 'texnook' }, signal: AbortSignal.timeout(15000) });

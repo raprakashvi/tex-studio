@@ -13,7 +13,7 @@ export function parseBib(text) {
     let i = m.index + m[0].length;
     const f = {};
     for (;;) {
-      const k = /^[\s,]*([\w-]+)\s*=\s*/.exec(text.slice(i, i + 200));
+      const k = /^(?:[\s,]|%[^\n]*\n)*([\w-]+)\s*=\s*/.exec(text.slice(i, i + 600));
       if (!k) break;
       i += k[0].length;
       const start = i;
@@ -33,7 +33,7 @@ export function parseBib(text) {
       }
     }
     const names = plain(f.author ?? f.editor ?? '').split(/\s+and\s+/).filter(Boolean).map((n) => (n.includes(',') ? n.split(',')[0] : n.split(' ').at(-1)).trim());
-    out.push({ key: m[2], title: plain(f.title ?? ''), names: names.join(' '), author: names.length > 2 ? `${names[0]} et al.` : names.join(' and '), year: plain(f.year ?? f.date ?? '').slice(0, 4), venue: plain(f.journal ?? f.journaltitle ?? f.booktitle ?? ''), doi: (f.doi ?? '').replace(/\\/g, '').trim().toLowerCase() });
+    out.push({ key: m[2], title: plain(f.title ?? ''), names: names.join(' '), surnames: names, author: names.length > 2 ? `${names[0]} et al.` : names.join(' and '), year: plain(f.year ?? f.date ?? '').slice(0, 4), venue: plain(f.journal ?? f.journaltitle ?? f.booktitle ?? ''), doi: (f.doi ?? '').replace(/\\/g, '').trim().toLowerCase() });
   }
   return out;
 }

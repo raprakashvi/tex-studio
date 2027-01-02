@@ -9,6 +9,7 @@ import { diffWordsWithSpace } from 'diff';
 import { acceptCompletion } from '@codemirror/autocomplete';
 import { completions } from './complete.js';
 import { features } from './features.js';
+import { selectionBar, pdfSelectionBar } from './selection.js';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { EventBus, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
 
@@ -136,6 +137,13 @@ function makeState(path, content) {
       crlf ? EditorState.lineSeparator.of('\r\n') : [],
       shortcuts, basicSetup, skipSpelling,
       /\.(tex|tikz|cls|sty)$/.test(path) ? EditorState.languageData.of(() => [{ autocomplete: complete }]) : [], keymap.of([indentWithTab]), EditorView.lineWrapping, flashField, markField,
+      selectionBar((tex) => [
+        ['Comment', 'Comment on this', () => extra.compose()],
+        ['Ask agent', 'Ask about or change this', focusAgent],
+        ['Fix writing', 'The agent fixes grammar and wording; you accept or reject', () => askAgent('Fix grammar, spelling and awkward wording in the selected text. Keep the meaning and the LaTeX commands.')],
+        ...(tex ? [['B', 'Bold', () => wrap('textbf')], ['I', 'Italic', () => wrap('textit')]] : []),
+        ['PDF →', 'Show in the PDF', showInPdf],
+      ], /\.(tex|tikz)$/.test(path)),
       EditorView.domEventHandlers({ click: (e) => { const id = e.target.closest?.('[data-comment]')?.dataset.comment; if (id) extra.reveal(id); } }),
       /\.(tex|cls|sty|tikz|bib|def|cfg|bbx|cbx)$/.test(path) ? StreamLanguage.define(stex) : [],
       syntaxHighlighting(colors),
@@ -474,7 +482,7 @@ $('find').onkeydown = (e) => {
 };
 
 async function showInSource(e, p) {
-  const page = e.target.closest('.page'); if (!page) return;
+  const page = e.target.closest('.page'); if (!page) return false;
   const n = +page.dataset.pageNumber, pv = p.viewer.getPageView(n - 1);
   const r = page.getBoundingClientRect();
   const [x, y] = pv.viewport.convertToPdfPoint(e.clientX - r.left, e.clientY - r.top);
@@ -483,8 +491,18 @@ async function showInSource(e, p) {
     const s = await get('synctex/edit', { main: p.main, id: p.id, page: n, x: x - x0, y: y1 - y });
     getSelection().removeAllRanges();
     await openFile(s.path, s.line);
-  } catch (err) { say(err.message); }
+    return open === s.path;
+  } catch (err) { say(err.message); return false; }
 }
+
+pdfSelectionBar($('pdf-pane'), (text, at) => {
+  const source = async () => !!pdf && showInSource(at, pdf);
+  return [
+    ['Comment', 'Comment on the source of this', async () => { if (await source()) { const l = view.state.doc.lineAt(view.state.selection.main.head); view.dispatch({ selection: { anchor: l.from, head: l.to } }); extra.compose(); } }],
+    ['Go to source', 'Show where this is written', source],
+    ['Copy', 'Copy the text', () => navigator.clipboard.writeText(text)],
+  ];
+});
 
 async function showInPdf() {
   if (!pdf || !open) return say('Compile first');
@@ -589,7 +607,7 @@ function showAgent(on) {
   document.body.classList.toggle('with-agent', on);
   remember('agent-open', on ? '1' : '0');
 }
-function focusAgent() { showAgent(true); extra.showAgent(); $('ask-text').focus(); }
+function focusAgent() { showAgent(true); $('ask-text').focus(); }
 $('toggle-agent').onclick = () => (document.body.classList.contains('with-agent') ? showAgent(false) : focusAgent());
 $('agent-name').onchange = () => remember('agent', $('agent-name').value);
 
@@ -600,6 +618,7 @@ function selected() {
 }
 function drawContext() {
   if (!open) return;
+  extra?.preview();
   const s = selected(), name = open.split('/').at(-1);
   $('ask-context').textContent = s ? `Selected: ${name}, ${s.from === s.to ? `line ${s.from}` : `lines ${s.from}–${s.to}`}` : `Open file: ${name}`;
   $('ask-context').classList.toggle('on', !!s);
@@ -634,7 +653,6 @@ async function pageContext() {
 }
 function askAgent(text) {
   showAgent(true);
-  extra.showAgent();
   if (agentView.running) return note('The agent is still working');
   $('ask-text').value = text;
   send();
@@ -808,7 +826,7 @@ async function drawPdf(url, canvas) {
 extra = features({
   drawPdf, checkDisk, compile,
   $, el, get, call, say, openFile, refreshProject, saveAll, wordDiff, askAgent, forget, openAny, restore, insert, afterDiskChange,
-  openPath: () => open, files: () => project.files, docText: () => view.state.doc.toString(), showPane: () => showAgent(true),
+  openPath: () => open, files: () => project.files, docText: () => view.state.doc.toString(),
   mark: (ranges) => view.dispatch({ effects: setMarks.of(ranges) }),
   selection: () => view.state.selection.main,
   lineAt: (pos) => view.state.doc.lineAt(pos),

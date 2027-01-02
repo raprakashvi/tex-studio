@@ -52,6 +52,23 @@ export function texEnv(root, main, first = []) {
   return { ...process.env, max_print_line: '10000', TEXINPUTS: search(first, process.env.TEXINPUTS), BIBINPUTS: search([], process.env.BIBINPUTS), BSTINPUTS: search([], process.env.BSTINPUTS) };
 }
 
+/** A heading as texcount prints it, without the label and commands that trail it. */
+function heading(raw) {
+  let depth = 0, end = 0;
+  for (; end < raw.length; end++) { if (raw[end] === '{') depth++; else if (raw[end] === '}' && !depth--) break; }
+  return raw.slice(0, end).replace(/\\label\{[^}]*\}/g, '').replace(/\\\\/g, ' ').replace(/\\[a-zA-Z]+\*?|[{}]/g, '').replace(/~/g, ' ').replace(/\s+/g, ' ').trim() || '(untitled)';
+}
+
+const DEPTH = { part: 0, chapter: 1, section: 2, subsection: 3, subsubsection: 4 };
+/** Give each heading the words of everything under it, not only the text before its first subheading. */
+export function rollUp(sections) {
+  return sections.map((s, i) => {
+    const sum = { ...s };
+    if (s.level in DEPTH) for (let j = i + 1; j < sections.length && DEPTH[sections[j].level] > DEPTH[s.level]; j++) for (const k of ['text', 'headers', 'captions']) sum[k] += sections[j][k];
+    return sum;
+  });
+}
+
 /** Parse texcount's output: the sections of each file, or the whole file where it gives no breakdown. */
 export function parseTexcount(text) {
   const files = [];
@@ -66,7 +83,7 @@ export function parseTexcount(text) {
     const m = now.sections && line.match(/^\s+(\d+)\+(\d+)\+(\d+) \([^)]*\) (.+)$/);
     if (!m || /^(Included )?[Ff]ile:/.test(m[4])) continue;
     const name = m[4].match(/^(Part|Chapter|Section|Subsection|Subsubsection): ?(.*)$/);
-    now.sections.push({ file: now.file, level: name?.[1].toLowerCase() ?? 'top', title: name ? name[2] : 'Before the first heading', text: +m[1], headers: +m[2], captions: +m[3] });
+    now.sections.push({ file: now.file, level: name?.[1].toLowerCase() ?? 'top', title: name ? heading(name[2]) : 'Before the first heading', text: +m[1], headers: +m[2], captions: +m[3] });
   }
   const sections = files.flatMap((f) => (f.sections.length ? f.sections : [{ file: f.file, level: 'top', title: f.file, text: f.text, headers: f.headers, captions: f.captions }]));
   const total = sum ?? files[0] ?? { text: 0, headers: 0, captions: 0 };
@@ -74,9 +91,10 @@ export function parseTexcount(text) {
 }
 
 export async function wordCount(root, main) {
-  const r = await run('texcount', ['-inc', '-sub=subsection', '-utf8', './' + path.basename(main)], { cwd: path.join(root, path.dirname(main)), maxBuffer: 16e6, timeout: 60000 })
+  const r = await run('texcount', ['-merge', '-sub=subsection', '-utf8', './' + path.basename(main)], { cwd: path.join(root, path.dirname(main)), maxBuffer: 16e6, timeout: 60000 })
     .catch((e) => { if (e.code === 'ENOENT') throw fail(501, 'texcount is not installed. It comes with TeX Live and MacTeX'); throw e; });
-  return parseTexcount(r.stdout);
+  const { sections, total } = parseTexcount(r.stdout);
+  return { sections: rollUp(sections), total };
 }
 
 export async function commits(root) {
@@ -172,6 +190,12 @@ export function checkRefs(root, main, files) {
   const entries = bibs.flatMap((file) => parseBib(fs.readFileSync(path.join(root, file), 'utf8')).map((e) => ({ ...e, file })));
   const local = [...text.matchAll(/\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}/g)].map((m) => m[1]);
   const known = new Set([...entries.map((e) => e.key), ...local]);
+  /** Where something first appears, to jump there. */
+  const find = (rel, re) => { const lines = fs.readFileSync(path.join(root, rel), 'utf8').split('\n'); const i = lines.findIndex((l) => re.test(uncomment(l))); return i < 0 ? null : { path: rel, line: i + 1 }; };
+  const quote = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const where = {};
+  for (const e of entries) where[e.key] ??= find(e.file, new RegExp(`@\\w+\\s*\\{\\s*${quote(e.key)}\\s*,`));
+  for (const k of cited) if (!known.has(k)) for (const t of texs) if ((where[k] ??= find(t, new RegExp(`cite[^{]*\\{[^}]*(?<![\\w:.-])${quote(k)}(?![\\w:.-])`)))) break;
   const seen = new Set(), titles = new Map(), duplicates = [], same = [];
   for (const e of entries) {
     if (seen.has(e.key)) duplicates.push(e.key);
@@ -180,7 +204,8 @@ export function checkRefs(root, main, files) {
     seen.add(e.key); if (t) titles.set(t, e.key);
   }
   return {
-    bibs,
+    bibs, where,
+    entries: [...new Map(entries.map((e) => [e.key, { key: e.key, file: e.file }])).values()],
     undefined: [...cited].filter((k) => k !== '*' && !known.has(k)),
     uncited: cited.has('*') ? [] : [...seen].filter((k) => !cited.has(k)),
     duplicates, same,

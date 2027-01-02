@@ -54,13 +54,13 @@ try {
   ok('Escape brings the file list back', await p.$eval('#files', (e) => !e.hidden));
 
   await tool('words');
-  ok('word count per section', (await panel('8 words')) && (await text('#panel-body')).includes('sec/a.tex'), await text('#panel-body'));
+  ok('word count per section', (await panel('8 words')) && (await text('#panel-body')).includes('Method'), await text('#panel-body'));
   await closePanel();
 
   await tool('references');
   await panel('never cited');
   const refs = await text('#panel-body');
-  ok('reference check', refs.includes('ghost') && refs.includes('unused') && refs.includes('unused: author, year'), refs);
+  ok('reference check', refs.includes('ghost') && refs.includes('unused') && refs.includes('No author, year'), refs);
   await closePanel();
 
   // Figures
@@ -148,12 +148,13 @@ try {
   await until(async () => (await text('#ask-send')) === 'Send', 15000);
   await p.evaluate(() => [...document.querySelectorAll('#files a')].find((a) => a.title === 'sec/a.tex').click());
   await until(() => p.$eval('#tabs .on', (e) => e.title === 'sec/a.tex'), 5000);
+  await until(async () => (await text('.cm-content')).includes('quagga'), 8000);
   await p.evaluate(() => {
     const line = [...document.querySelectorAll('.cm-line')].find((l) => l.textContent.includes('quagga')), r = document.createRange();
     r.selectNodeContents(line); document.querySelector('.cm-content').focus(); getSelection().removeAllRanges(); getSelection().addRange(r);
   });
   await sleep(200);
-  await p.click('#add-comment');
+  await press('Comment', '.selbar');
   await p.type('#comment-text', 'Is it really a quagga?');
   await p.keyboard.press('Enter');
   const dir = path.join(C, '.texnook', 'comments');
@@ -165,7 +166,6 @@ try {
   await p.screenshot({ path: path.join(S, 'comments.png') });
   await press('Ask agent', '.thread');
   ok('sends a comment to the agent', await until(async () => read('../prompt.txt').includes('Is it really a quagga?'), 10000));
-  await p.click('#tab-comments');
   await press('Resolve', '.thread');
   ok('resolving removes the highlight', await until(async () => !(await p.$('.cm-comment')), 5000));
 
@@ -220,5 +220,53 @@ try {
   ok('opens a saved plot with its settings', await until(async () => p.$eval('.plot', () => [...document.querySelectorAll('.y input[type=checkbox]:checked')].length === 2), 10000));
   await closePanel();
   await p.screenshot({ path: path.join(S, 'tools.png') });
+
+  // Fixing a reference, with the online check replaced so the test stays offline.
+  p.removeAllListeners('request');
+  p.on('request', (r) => {
+    if (!r.url().endsWith('/api/refs/verify')) return r.continue();
+    const { key } = JSON.parse(r.postData());
+    json(r, key === 'knuth1984' ? { key, title: 'The TeXbook', status: 'differs', changes: [{ field: 'year', from: '1984', to: '1986' }] } : { key, status: 'ok' });
+  });
+  await tool('references'); await panel('against published records');
+  await p.evaluate(() => [...document.querySelectorAll('#panel button')].find((x) => x.textContent.startsWith('Check ')).click());
+  ok('reports what differs', await panel('Apply ticked', 10000), await text('#panel-body'));
+  await p.screenshot({ path: path.join(S, 'refs.png') });
+  await press('Apply ticked', '#panel');
+  ok('and corrects the .bib', await until(async () => read('r.bib').includes('year={1986}'), 5000), read('r.bib'));
+  p.on('dialog', (d) => d.accept());
+  put('other.tex', '\\textcites{x}{unused}\n');
+  await p.evaluate(() => dispatchEvent(new Event('focus')));
+  await sleep(500);
+  const remove = (key) => p.evaluate((k) => [...document.querySelectorAll('#panel .line')].find((l) => l.querySelector('b')?.textContent === k && l.textContent.includes('Remove')).querySelector('button:last-child').click(), key);
+  await closePanel(); await tool('references'); await panel('never cited');
+  await remove('unused');
+  ok('keeps an entry that another file cites', await until(async () => (await text('#save-state')).includes('still used in other.tex'), 5000) && read('r.bib').includes('{unused,'), await text('#save-state'));
+  await remove('d2021');
+  ok('removes one nothing cites', await until(async () => !read('r.bib').includes('d2021') && read('r.bib').includes('knuth1984'), 8000), read('r.bib'));
+  await closePanel();
+  await p.click('#tab-comments');
+  await p.keyboard.down('Meta'); await p.keyboard.down('Shift'); await p.keyboard.press('KeyF'); await p.keyboard.up('Shift'); await p.keyboard.up('Meta');
+  ok('search all files works from the Comments tab', await until(() => p.evaluate(() => document.activeElement.id === 'search'), 3000));
+
+  // Buttons on selected text
+  await sleep(1500);
+  await p.evaluate(() => { const l = [...document.querySelectorAll('.cm-line')].find((x) => x.textContent.includes('zebra')), r = document.createRange(); r.selectNodeContents(l); document.querySelector('.cm-content').focus(); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  ok('selecting text offers actions', await until(async () => (await text('.selbar')).includes('Comment') && (await text('.selbar')).includes('Ask agent'), 5000), await text('.selbar'));
+  const look = await p.$eval('.selbar', (e) => getComputedStyle(e).backgroundColor);
+  ok('which can be read', look === 'rgb(28, 39, 51)', look);
+  await p.screenshot({ path: path.join(S, 'selection.png') });
+  await press('Comment', '.selbar');
+  ok('Comment opens the left bar on that text', await until(async () => p.$eval('#side', (e) => e.classList.contains('comments')), 3000) && (await text('#comment-on')).includes('zebra'), await text('#comment-on'));
+  await p.click('#tab-files');
+  await until(async () => !!(await p.$('.view .textLayer span')), 10000);
+  const box = await p.evaluate(() => { const s = [...document.querySelectorAll('.view .textLayer span')].find((x) => x.textContent.includes('zebra')); const r = s.getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; });
+  await p.mouse.move(box.x + 1, box.y); await p.mouse.down(); await p.mouse.move(box.x + box.w - 2, box.y, { steps: 6 }); await p.mouse.up();
+  ok('selecting in the PDF offers actions', await until(async () => (await text('.selbar.floating')).includes('Go to source'), 5000), await text('#pdf-pane'));
+  await p.screenshot({ path: path.join(S, 'pdf-selection.png') });
+  await p.evaluate(() => [...document.querySelectorAll('.selbar.floating button')].find((b) => b.textContent === 'Comment').click());
+  ok('and comments on the source line', await until(async () => (await text('#comment-on')).includes('zebra'), 5000), await text('#comment-on'));
+  await p.click('#tools summary');
+  await p.screenshot({ path: path.join(S, 'menu.png') });
 } catch (e) { failed++; console.log('THREW', e); } finally { await b.close(); srv.kill(); }
 process.exitCode = failed ? 1 : 0;

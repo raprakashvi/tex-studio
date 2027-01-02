@@ -63,7 +63,7 @@ export function features(app) {
   $('search').onkeydown = (e) => { if (e.key === 'Escape') { $('search').value = ''; searching(false); } };
   addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.code === 'KeyF') {
-      e.preventDefault(); $('side').hidden = false; $('search').focus(); $('search').select();
+      e.preventDefault(); $('side').hidden = false; $('tab-files').click(); $('search').focus(); $('search').select();
     }
   }, true);
 
@@ -199,58 +199,70 @@ export function features(app) {
     show('Word count',
       el('p', {}, el('b', { textContent: `${all.text.toLocaleString()} words` }), ` in the text, ${all.headers} in headings, ${all.captions} in captions and footnotes.`),
       el('table', { className: 'words' }, el('tr', {}, el('th', { textContent: 'Section' }), el('th', { textContent: 'Text' }), el('th', { textContent: 'Captions' })), ...rows),
-      note('Counted by texcount. Math, tables and the bibliography are left out.'));
+      note('Each heading includes everything under it. Counted by texcount; math, tables and the bibliography are left out.'));
   }
 
   async function references() {
     await app.saveAll();
     const r = await get('refs', { main: main() });
-    const group = (title, items) => (items.length ? el('details', { open: true }, el('summary', { textContent: `${title} (${items.length})` }), ...items.map((t) => el('div', { textContent: t }))) : '');
-    const clean = !r.undefined.length && !r.uncited.length && !r.duplicates.length && !r.same.length && !r.incomplete.length;
-    show('References', clean ? note('No problems found in the citations or .bib files.') : '',
-      group('Cited but not in any .bib', r.undefined),
-      group('In .bib but never cited', r.uncited),
-      group('Key used twice', r.duplicates),
-      group('Same title under two keys', r.same.map((p) => p.join(' and '))),
-      group('Missing fields', r.incomplete.map((e) => `${e.key}: ${e.missing.join(', ')}`)),
-      r.bibs.length ? action('Check every entry online with the agent', async () => {
-        close();
-        app.askAgent(`Check each entry in ${r.bibs.join(', ')} against the web. Report entries that do not seem to exist, or whose title, authors, year, venue or DOI are wrong. Do not edit anything; list the fixes and say which entries you could not verify.`);
-      }) : '');
-  }
-
-  async function addCitation() {
-    await app.saveAll();
-    const { bibs } = await get('index', { main: main() });
-    const all = bibs.length ? bibs : app.files().filter((f) => f.path.endsWith('.bib')).map((f) => f.path);
-    const input = el('input', { placeholder: '10.1038/nature14539 or arXiv:1706.03762', ariaLabel: 'DOI or arXiv ID' });
-    const file = el('select', { ariaLabel: 'Add to' }, ...all.map((b) => el('option', { textContent: b })));
-    const found = el('div', {});
-    const look = action('Look up', async () => {
-      found.replaceChildren();
-      const r = await post('refs/lookup', { id: input.value, main: main() });
-      found.replaceChildren(el('pre', { textContent: r.bib }), action(`Add to ${file.value}`, async () => {
-        await app.saveAll();
-        await post('refs/add', { file: file.value, bib: r.bib });
-        await app.afterDiskChange();
-        close();
-        await navigator.clipboard.writeText(`\\cite{${r.key}}`).then(() => say(`Added. \\cite{${r.key}} is copied.`), () => say(`Added as ${r.key}`));
-      }));
-    }, 'Looking…');
-    input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); look.querySelector('button').click(); } };
-    show('Add a citation', all.length ? el('div', {}, el('label', {}, 'DOI or arXiv ID', input), el('label', {}, 'Add to ', file), look, found, note('This asks doi.org for the entry. Nothing else about your paper is sent.'))
-      : note('This project has no .bib file. Create one with the + button first.'));
-    input.focus();
+    const jump = (key) => (r.where[key] ? el('button', { type: 'button', textContent: 'Go to', onclick: () => { close(); app.openFile(r.where[key].path, r.where[key].line); } }) : '');
+    const row = (title, detail, ...buttons) => el('div', { className: 'line' }, el('span', {}, el('b', { textContent: title }), detail ? el('small', { textContent: detail }) : ''), ...buttons);
+    const group = (title, rows) => (rows.length ? el('details', { open: true }, el('summary', { textContent: `${title} (${rows.length})` }), ...rows) : '');
+    const fileOf = new Map(r.entries.map((e) => [e.key, e.file]));
+    const drop = (key) => el('button', { type: 'button', textContent: 'Remove', onclick: async () => {
+      if (!confirm(`Remove ${key} from ${fileOf.get(key)}?`)) return;
+      try { await app.saveAll(); await post('refs/remove', { file: fileOf.get(key), key }); await app.afterDiskChange(); await references(); say(`Removed ${key}. History has the old file.`); } catch (e) { say(e.message); }
+    } });
+    const summary = el('p', { role: 'status' }), checked = el('div', {});
+    const fix = async (key, changes) => {
+      await app.saveAll();
+      await post('refs/fix', { file: fileOf.get(key), key, changes });
+      await app.afterDiskChange();
+    };
+    /** One entry the online check has something to say about. */
+    const result = (v) => {
+      if (v.status !== 'differs') return row(v.key, v.note, jump(v.key), v.title ? el('button', { type: 'button', textContent: 'Find paper', onclick: () => papers(v.title) }) : '');
+      const picks = v.changes.map((c) => {
+        const box = el('input', { type: 'checkbox', checked: !v.guessed && c.field !== 'title' });
+        return { c, box, row: el('label', { className: 'check' }, box, el('span', {}, `${c.field}: `, c.from === null ? '' : el('del', { textContent: c.from }), ' ', el('ins', { textContent: c.to }))) };
+      });
+      const card = el('div', { className: 'fix-card' });
+      const apply = el('button', { type: 'button', textContent: 'Apply ticked', onclick: async () => {
+        try { await fix(v.key, Object.fromEntries(picks.filter((p) => p.box.checked).map((p) => [p.c.field, p.c.to]))); card.replaceChildren(row(v.key, 'Updated')); } catch (e) { say(e.message); }
+      } });
+      card.append(row(v.key, v.title, jump(v.key), apply), v.guessed ? note('Found by its title. Check that it is the same paper and version, then tick what to change.') : '', ...picks.map((p) => p.row));
+      return card;
+    };
+    const verifyAll = action(`Check ${r.entries.length} entries against published records`, async () => {
+      checked.replaceChildren(); let good = 0, n = 0;
+      for (const e of r.entries) {
+        if (!checked.isConnected) return; // the dialog was closed
+        summary.textContent = `Checking ${++n} of ${r.entries.length}: ${e.key}`;
+        const v = await post('refs/verify', { file: e.file, key: e.key }).catch((x) => ({ key: e.key, status: 'unchecked', note: x.message }));
+        if (v.status === 'ok') good++; else checked.append(result(v));
+      }
+      summary.textContent = `${good} of ${r.entries.length} match the published record.${good < r.entries.length ? ' The rest are below.' : ''}`;
+    }, 'Checking…');
+    const none = !r.undefined.length && !r.uncited.length && !r.duplicates.length && !r.same.length && !r.incomplete.length;
+    show('Check references',
+      r.entries.length ? el('div', {}, verifyAll, note('Sends each title or DOI to OpenAlex, Crossref and doi.org. Finds wrong years, missing DOIs and pages, and papers that may not exist.'), summary, checked) : '',
+      none ? note('Every citation has an entry, and every entry is cited and complete.') : '',
+      group('Cited but not in any .bib', r.undefined.map((k) => row(k, '', jump(k), el('button', { type: 'button', textContent: 'Find paper', onclick: () => papers(k.replace(/([a-z])(\d)/i, '$1 $2').replace(/[_:-]/g, ' ')) })))),
+      group('In .bib but never cited', r.uncited.map((k) => row(k, '', jump(k), drop(k)))),
+      group('Key used twice', r.duplicates.map((k) => row(k, '', jump(k)))),
+      group('Same title under two keys', r.same.map((p) => row(p.join(' and '), '', jump(p[0]), jump(p[1])))),
+      group('Missing fields', r.incomplete.map((e) => row(e.key, `No ${e.missing.join(', ')}`, jump(e.key)))));
   }
 
   // ---------- Find papers ----------
   let query = '', found = null;
   const picked = new Set();
-  async function papers() {
+  async function papers(search) {
+    if (typeof search === 'string') { query = search; found = null; picked.clear(); }
     await app.saveAll();
     const { bibs } = await get('index', { main: main() });
     const all = bibs.length ? bibs : app.files().filter((f) => f.path.endsWith('.bib')).map((f) => f.path);
-    const input = el('input', { value: query, placeholder: 'Title, author, topic…', ariaLabel: 'Search for papers' });
+    const input = el('input', { value: query, placeholder: 'Title, author, topic, DOI or arXiv ID', ariaLabel: 'Search for papers' });
     const list = el('div', { className: 'papers' });
     const file = el('select', { ariaLabel: 'Add to' }, ...all.map((b) => el('option', { textContent: b })));
     const status = el('div', { role: 'status' });
@@ -268,7 +280,7 @@ export function features(app) {
         box.onchange = () => { if (box.checked) picked.add(i); else picked.delete(i); label(); };
         const who = p.authors.length > 3 ? `${p.authors.slice(0, 3).join(', ')} et al.` : p.authors.join(', ');
         return el('label', { className: 'paper' }, box, el('span', {}, el('b', { textContent: p.title }),
-          el('small', { textContent: [who, p.year, p.venue, `cited ${p.cited.toLocaleString()}`].filter(Boolean).join(' · ') }),
+          el('small', { textContent: [who, p.year, p.venue, p.cited === null ? '' : `cited ${p.cited.toLocaleString()}`].filter(Boolean).join(' · ') }),
           p.key ? el('small', { className: 'have', textContent: `Already in your .bib as ${p.key}` }) : '',
           p.doi ? el('a', { href: `https://doi.org/${encodeURI(p.doi)}`, target: '_blank', rel: 'noreferrer', textContent: p.doi }) : ''));
       }));
@@ -315,6 +327,7 @@ export function features(app) {
       note('Your search words go to OpenAlex and Crossref, and DOIs to doi.org. Check each entry before you cite it.'));
     draw();
     input.focus();
+    if (typeof search === 'string') await look();
   }
   addEventListener('keydown', (e) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP' && main()) { e.preventDefault(); papers().catch((x) => say(x.message)); }
@@ -351,15 +364,15 @@ export function features(app) {
       }, 'Building…'), out);
   }
 
-  const TOOLS = { plot: plots(app, { show, note, action }), papers, words, references, cite: addCitation, changes, submission, deleted };
+  const TOOLS = { plot: plots(app, { show, note, action }), papers, words, references, changes, submission, deleted };
   for (const b of document.querySelectorAll('[data-tool]')) {
     b.onclick = async () => {
       $('tools').open = false;
       if (b.dataset.tool !== 'deleted' && !main()) return say('No file with \\documentclass found');
-      try { await TOOLS[b.dataset.tool](); } catch (e) { show(b.textContent, note(e.message, 'bad')); }
+      try { await TOOLS[b.dataset.tool](); } catch (e) { show(b.querySelector('b').textContent, note(e.message, 'bad')); }
     };
   }
   addEventListener('pointerdown', (e) => { if (!$('tools').contains(e.target)) $('tools').open = false; });
 
-  return { fileMenu, refresh: notes.refresh, mark: notes.mark, reveal: notes.reveal, showAgent: notes.showAgent };
+  return { fileMenu, refresh: notes.refresh, mark: notes.mark, reveal: notes.reveal, compose: notes.compose, preview: notes.preview };
 }
